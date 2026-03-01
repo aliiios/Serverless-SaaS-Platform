@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSP — Signing you in…</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',sans-serif;background:#0a0a0f;color:#fff;min-height:100vh;display:grid;place-items:center;overflow:hidden}
+  body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 40%,rgba(79,110,247,.15) 0%,transparent 70%);pointer-events:none}
+  .card{text-align:center;padding:48px 40px;max-width:420px;width:100%;position:relative;z-index:1}
+  .logo{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:40px}
+  .logo-badge{width:36px;height:36px;background:linear-gradient(135deg,#4f6ef7,#7c4ff7);border-radius:10px;display:grid;place-items:center;font-family:'Syne',sans-serif;font-weight:800;font-size:.78rem;letter-spacing:.04em}
+  .logo-text{font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;letter-spacing:-.02em}
+  .spinner{width:48px;height:48px;border:2px solid rgba(79,110,247,.2);border-top-color:#4f6ef7;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 28px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .status-title{font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:700;letter-spacing:-.02em;margin-bottom:10px}
+  .status-sub{font-size:.88rem;color:#6b6b80;line-height:1.6;max-width:300px;margin:0 auto}
+  .steps{margin-top:32px;display:flex;flex-direction:column;gap:10px;text-align:left}
+  .step{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);font-size:.82rem;color:#6b6b80;transition:all .3s}
+  .step.done{color:#a8a8b8;border-color:rgba(107,203,139,.2);background:rgba(107,203,139,.04)}
+  .step.active{color:#a0b4ff;border-color:rgba(79,110,247,.25);background:rgba(79,110,247,.06)}
+  .step-icon{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.7rem;flex-shrink:0;background:rgba(255,255,255,.06)}
+  .step.done .step-icon{background:rgba(107,203,139,.15);color:#6bcb8b}
+  .step.active .step-icon{background:rgba(79,110,247,.15);color:#4f6ef7}
+  .error-box{display:none;margin-top:24px;background:rgba(244,126,126,.08);border:1px solid rgba(244,126,126,.2);border-radius:12px;padding:16px;font-size:.82rem;color:#f47e7e;line-height:1.6}
+  .btn-retry{display:inline-block;margin-top:16px;padding:9px 20px;background:none;border:1px solid rgba(244,126,126,.3);border-radius:8px;color:#f47e7e;font-family:'DM Sans',sans-serif;font-size:.82rem;cursor:pointer;text-decoration:none;transition:background .2s}
+  .btn-retry:hover{background:rgba(244,126,126,.1)}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div class="logo-badge">SSP</div>
+    <span class="logo-text">Platform</span>
+  </div>
+
+  <div class="spinner" id="spinner"></div>
+  <div class="status-title" id="statusTitle">Signing you in…</div>
+  <div class="status-sub" id="statusSub">Exchanging authorization code with Cognito</div>
+
+  <div class="steps">
+    <div class="step active" id="step1"><div class="step-icon">1</div> Verifying authorization code</div>
+    <div class="step" id="step2"><div class="step-icon">2</div> Fetching access tokens</div>
+    <div class="step" id="step3"><div class="step-icon">3</div> Loading your workspace</div>
+  </div>
+
+  <div class="error-box" id="errorBox">
+    <strong>Authentication failed</strong><br>
+    <span id="errorMsg">An error occurred during sign-in.</span>
+    <br>
+    <a href="https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/" class="btn-retry">← Back to home</a>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────
+//  CONFIG — your real AWS values
+// ─────────────────────────────────────────
+const CONFIG = {
+  region: 'us-east-1',
+  userPoolId: 'YOUR_COGNITO_USER_POOL_ID',
+  clientId: 'YOUR_COGNITO_APP_CLIENT_ID',
+  cognitoDomain: 'https://YOUR_PREFIX.auth.YOUR_REGION.amazoncognito.com',
+  redirectUri: 'https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/callback',
+  appUrl: 'https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/app.html',
+  homeUrl: 'https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/'
+};
+
+// ─────────────────────────────────────────
+//  UI HELPERS
+// ─────────────────────────────────────────
+function setStep(n) {
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById('step' + i);
+    el.className = 'step' + (i < n ? ' done' : i === n ? ' active' : '');
+    el.querySelector('.step-icon').textContent = i < n ? '✓' : i;
+  }
+}
+
+function showError(msg) {
+  document.getElementById('spinner').style.display = 'none';
+  document.getElementById('statusTitle').textContent = 'Sign-in failed';
+  document.getElementById('statusSub').textContent = 'Something went wrong during authentication.';
+  document.getElementById('errorMsg').textContent = msg;
+  document.getElementById('errorBox').style.display = 'block';
+}
+
+// ─────────────────────────────────────────
+//  MAIN AUTH FLOW
+// ─────────────────────────────────────────
+async function handleCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const error = params.get('error');
+  const errorDesc = params.get('error_description');
+
+  // Handle Cognito error redirect
+  if (error) {
+    showError(errorDesc || error);
+    return;
+  }
+
+  if (!code) {
+    showError('No authorization code found in URL. Please try signing in again.');
+    return;
+  }
+
+  // Step 1: code received
+  setStep(1);
+  await delay(400);
+
+  // Step 2: exchange code for tokens
+  setStep(2);
+  document.getElementById('statusSub').textContent = 'Exchanging code for tokens via Cognito…';
+
+  try {
+    const tokenResponse = await fetch(`${CONFIG.cognitoDomain}/oauth2/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: CONFIG.clientId,
+        redirect_uri: CONFIG.redirectUri,
+        code: code
+      })
+    });
+
+    if (!tokenResponse.ok) {
+      const errData = await tokenResponse.json().catch(() => ({}));
+      throw new Error(errData.error_description || errData.error || `Token exchange failed (${tokenResponse.status})`);
+    }
+
+    const tokens = await tokenResponse.json();
+
+    // Store tokens in sessionStorage (not localStorage — more secure, cleared on tab close)
+    sessionStorage.setItem('ssp_access_token', tokens.access_token);
+    sessionStorage.setItem('ssp_id_token', tokens.id_token);
+    sessionStorage.setItem('ssp_refresh_token', tokens.refresh_token);
+    sessionStorage.setItem('ssp_token_expiry', Date.now() + (tokens.expires_in * 1000));
+
+    // Decode the ID token to get user info (JWT is base64 — no secret needed for payload)
+    const idPayload = parseJWT(tokens.id_token);
+    if (idPayload) {
+      sessionStorage.setItem('ssp_user', JSON.stringify({
+        sub: idPayload.sub,
+        email: idPayload.email,
+        name: idPayload.name || idPayload.email?.split('@')[0] || 'User',
+        orgId: idPayload['custom:orgId'] || null
+      }));
+    }
+
+    // Step 3: redirect to app
+    setStep(3);
+    document.getElementById('statusTitle').textContent = 'Welcome back!';
+    document.getElementById('statusSub').textContent = 'Redirecting to your workspace…';
+    await delay(700);
+
+    // Clean the URL and redirect
+    window.location.replace(CONFIG.appUrl);
+
+  } catch (err) {
+    console.error('Auth error:', err);
+    showError(err.message);
+  }
+}
+
+function parseJWT(token) {
+  try {
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
+
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Run on page load
+handleCallback();
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+name: Deploy SSP to AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:  # Manual trigger from GitHub UI
+
+jobs:
+  deploy-frontend:
+    name: Deploy Frontend → S3 + CloudFront
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region:            ${{ secrets.AWS_REGION }}
+
+      - name: Upload frontend files to S3
+        run: |
+          aws s3 cp frontend/index.html    s3://${{ secrets.FRONTEND_BUCKET_NAME }}/index.html    --content-type "text/html"
+          aws s3 cp frontend/app.html      s3://${{ secrets.FRONTEND_BUCKET_NAME }}/app.html      --content-type "text/html"
+          aws s3 cp frontend/callback.html s3://${{ secrets.FRONTEND_BUCKET_NAME }}/callback.html --content-type "text/html"
+          echo "✅ Frontend uploaded to S3"
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --paths "/*"
+          echo "✅ CloudFront cache invalidated"
+
+  deploy-lambdas:
+    name: Deploy Lambda Functions
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region:            ${{ secrets.AWS_REGION }}
+
+      - name: Deploy ssp-get-projects
+        run: |
+          cd lambda/ssp-get-projects && zip -r function.zip .
+          aws lambda update-function-code --function-name ssp-get-projects --zip-file fileb://function.zip
+          echo "✅ ssp-get-projects"
+
+      - name: Deploy ssp-create-project
+        run: |
+          cd lambda/ssp-create-project && zip -r function.zip .
+          aws lambda update-function-code --function-name ssp-create-project --zip-file fileb://function.zip
+          echo "✅ ssp-create-project"
+
+      - name: Deploy ssp-get-tasks
+        run: |
+          cd lambda/ssp-get-tasks && zip -r function.zip .
+          aws lambda update-function-code --function-name ssp-get-tasks --zip-file fileb://function.zip
+          echo "✅ ssp-get-tasks"
+
+      - name: Deploy ssp-create-task
+        run: |
+          cd lambda/ssp-create-task && zip -r function.zip .
+          aws lambda update-function-code --function-name ssp-create-task --zip-file fileb://function.zip
+          echo "✅ ssp-create-task"
+
+      - name: Deploy ssp-patch-task
+        run: |
+          cd lambda/ssp-patch-task && zip -r function.zip .
+          aws lambda update-function-code --function-name ssp-patch-task --zip-file fileb://function.zip
+          echo "✅ ssp-patch-task"
+
+      - name: Deploy ssp-get-upload-url
+        run: |
+          cd lambda/ssp-get-upload-url && zip -r function.zip .
+          aws lambda update-function-code --function-name ssp-get-upload-url --zip-file fileb://function.zip
+          echo "✅ ssp-get-upload-url"
+
+# ─────────────────────────────────────────────────────────────────────
+#  REQUIRED GITHUB SECRETS
+#  Settings → Secrets and variables → Actions → New repository secret
+#
+#  AWS_ACCESS_KEY_ID          IAM → Users → your user → Security credentials
+#  AWS_SECRET_ACCESS_KEY      Same page (shown only once on creation)
+#  AWS_REGION                 e.g. us-east-1
+#  FRONTEND_BUCKET_NAME       Your S3 frontend bucket name
+#  CLOUDFRONT_DISTRIBUTION_ID CloudFront console → your distribution ID
+# ─────────────────────────────────────────────────────────────────────

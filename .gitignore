@@ -1,0 +1,48 @@
+# ─── AWS Credentials — NEVER commit these ──────────────────────────────────
+.aws/
+credentials
+aws-credentials.json
+*.pem
+
+# ─── Environment files — contain real IDs and secrets ──────────────────────
+.env
+.env.local
+.env.production
+.env.development
+*.env
+config.local.js
+config.production.js
+
+# ─── Lambda deployment packages ─────────────────────────────────────────────
+*.zip
+lambda/*/node_modules/
+
+# ─── Node.js ─────────────────────────────────────────────────────────────────
+node_modules/
+.npm/
+npm-debug.log*
+yarn-error.log
+
+# ─── Build outputs ───────────────────────────────────────────────────────────
+dist/
+build/
+.cache/
+
+# ─── OS files ────────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+
+# ─── Editor files ────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ─── Logs ────────────────────────────────────────────────────────────────────
+*.log
+logs/

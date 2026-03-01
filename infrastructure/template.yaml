@@ -1,0 +1,863 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SSP — Serverless Business Platform
+  Full-stack serverless SaaS: Cognito auth, API Gateway, Lambda, DynamoDB, S3, CloudFront, SES
+  Author: Ilyas Ali | Region: us-east-1
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  PARAMETERS
+# ─────────────────────────────────────────────────────────────────────────────
+Parameters:
+
+  ProjectName:
+    Type: String
+    Default: ssp
+    Description: Short prefix used for all resource names
+
+  OwnerName:
+    Type: String
+    Default: your-name
+    Description: Owner suffix for unique bucket names
+
+  SESFromEmail:
+    Type: String
+    Default: your-verified@email.com
+    Description: SES verified sender email address
+
+  CognitoCallbackURL:
+    Type: String
+    Default: https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/callback.html
+    Description: Cognito allowed callback URL
+
+  CognitoLogoutURL:
+    Type: String
+    Default: https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/
+    Description: Cognito allowed logout URL
+
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+    Description: Deployment environment
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  GLOBALS — applied to all Lambda functions
+# ─────────────────────────────────────────────────────────────────────────────
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 30
+    MemorySize: 128
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        PROJECTS_TABLE:   !Ref ProjectsTable
+        TASKS_TABLE:      !Ref TasksTable
+        UPLOADS_BUCKET:   !Sub ${ProjectName}-uploads-${OwnerName}
+        SES_FROM_EMAIL:   !Ref SESFromEmail
+        ENVIRONMENT:      !Ref Environment
+    Tracing: Active
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  RESOURCES
+# ─────────────────────────────────────────────────────────────────────────────
+Resources:
+
+  # ═══════════════════════════════════════════════════
+  #  IAM — Lambda Execution Role
+  # ═══════════════════════════════════════════════════
+
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ProjectName}-lambda-role
+      Description: Shared execution role for all SSP Lambda functions
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess
+      Policies:
+        - PolicyName: SSPLambdaPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: DynamoDBAccess
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                Resource:
+                  - !GetAtt ProjectsTable.Arn
+                  - !GetAtt TasksTable.Arn
+                  - !GetAtt OrganizationsTable.Arn
+                  - !GetAtt UsersTable.Arn
+                  - !Sub ${TasksTable.Arn}/index/*
+              - Sid: S3UploadAccess
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:DeleteObject
+                Resource:
+                  - !Sub arn:aws:s3:::${ProjectName}-uploads-${OwnerName}/*
+              - Sid: SESAccess
+                Effect: Allow
+                Action:
+                  - ses:SendEmail
+                  - ses:SendRawEmail
+                Resource: '*'
+              - Sid: CloudWatchLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:*
+
+  # ═══════════════════════════════════════════════════
+  #  COGNITO — User Pool + Domain + App Client
+  # ═══════════════════════════════════════════════════
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub ${ProjectName}-user-pool
+      DeletionProtection: ACTIVE
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          TemporaryPasswordValidityDays: 7
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+        - Name: name
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+        - Name: orgId
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+          StringAttributeConstraints:
+            MinLength: '1'
+            MaxLength: '64'
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub ${ProjectName}-auth-${OwnerName}
+      UserPoolId: !Ref UserPool
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub ${ProjectName}-web-client
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+      SupportedIdentityProviders:
+        - COGNITO
+      CallbackURLs:
+        - !Ref CognitoCallbackURL
+      LogoutURLs:
+        - !Ref CognitoLogoutURL
+      AllowedOAuthFlows:
+        - code
+      AllowedOAuthScopes:
+        - email
+        - openid
+        - phone
+        - profile
+      AllowedOAuthFlowsUserPoolClient: true
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 1
+      IdTokenValidity: 1
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: hours
+        IdToken: hours
+        RefreshToken: days
+
+  # ═══════════════════════════════════════════════════
+  #  API GATEWAY — REST API with Cognito Authorizer
+  # ═══════════════════════════════════════════════════
+
+  SSPApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub ${ProjectName}-api
+      StageName: !Ref Environment
+      Description: SSP REST API — projects, tasks, files endpoints
+      TracingEnabled: true
+      Cors:
+        AllowMethods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization,X-Amz-Date'"
+        AllowOrigin: "'*'"
+        MaxAge: "'600'"
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        AddDefaultAuthorizerToCorsPreflight: false
+        Authorizers:
+          CognitoAuthorizer:
+            UserPoolArn: !GetAtt UserPool.Arn
+            Identity:
+              Header: Authorization
+      MethodSettings:
+        - ResourcePath: '/*'
+          HttpMethod: '*'
+          ThrottlingBurstLimit: 500
+          ThrottlingRateLimit: 1000
+          LoggingLevel: INFO
+          MetricsEnabled: true
+      Tags:
+        Project: !Ref ProjectName
+
+  # ═══════════════════════════════════════════════════
+  #  LAMBDA — Get Projects
+  # ═══════════════════════════════════════════════════
+
+  GetProjectsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-get-projects
+      Description: GET /projects — fetch all projects for an organization from DynamoDB
+      CodeUri: lambda/ssp-get-projects/
+      Handler: index.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Events:
+        GetProjects:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SSPApi
+            Path: /projects
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Tags:
+        Project: !Ref ProjectName
+        Function: get-projects
+
+  GetProjectsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ProjectName}-get-projects
+      RetentionInDays: 14
+
+  # ═══════════════════════════════════════════════════
+  #  LAMBDA — Create Project
+  # ═══════════════════════════════════════════════════
+
+  CreateProjectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-create-project
+      Description: POST /projects — create a new project in DynamoDB
+      CodeUri: lambda/ssp-create-project/
+      Handler: index.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Events:
+        CreateProject:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SSPApi
+            Path: /projects
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Tags:
+        Project: !Ref ProjectName
+        Function: create-project
+
+  CreateProjectLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ProjectName}-create-project
+      RetentionInDays: 14
+
+  # ═══════════════════════════════════════════════════
+  #  LAMBDA — Get Tasks
+  # ═══════════════════════════════════════════════════
+
+  GetTasksFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-get-tasks
+      Description: GET /tasks?projectId=X — fetch tasks for a project from DynamoDB
+      CodeUri: lambda/ssp-get-tasks/
+      Handler: index.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Events:
+        GetTasks:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SSPApi
+            Path: /tasks
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Tags:
+        Project: !Ref ProjectName
+        Function: get-tasks
+
+  GetTasksLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ProjectName}-get-tasks
+      RetentionInDays: 14
+
+  # ═══════════════════════════════════════════════════
+  #  LAMBDA — Create Task
+  # ═══════════════════════════════════════════════════
+
+  CreateTaskFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-create-task
+      Description: POST /tasks — create a new task in DynamoDB
+      CodeUri: lambda/ssp-create-task/
+      Handler: index.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Events:
+        CreateTask:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SSPApi
+            Path: /tasks
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Tags:
+        Project: !Ref ProjectName
+        Function: create-task
+
+  CreateTaskLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ProjectName}-create-task
+      RetentionInDays: 14
+
+  # ═══════════════════════════════════════════════════
+  #  LAMBDA — Patch Task (Kanban status moves)
+  # ═══════════════════════════════════════════════════
+
+  PatchTaskFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-patch-task
+      Description: PATCH /tasks/{taskId} — update task status for Kanban board moves
+      CodeUri: lambda/ssp-patch-task/
+      Handler: index.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Events:
+        PatchTask:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SSPApi
+            Path: /tasks/{taskId}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Tags:
+        Project: !Ref ProjectName
+        Function: patch-task
+
+  PatchTaskLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ProjectName}-patch-task
+      RetentionInDays: 14
+
+  # ═══════════════════════════════════════════════════
+  #  LAMBDA — Get Upload URL (S3 pre-signed)
+  # ═══════════════════════════════════════════════════
+
+  GetUploadUrlFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-get-upload-url
+      Description: GET /files/upload — generate S3 pre-signed PUT URL scoped to orgId
+      CodeUri: lambda/ssp-get-upload-url/
+      Handler: index.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Events:
+        GetUploadUrl:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SSPApi
+            Path: /files/upload
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Tags:
+        Project: !Ref ProjectName
+        Function: get-upload-url
+
+  GetUploadUrlLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ProjectName}-get-upload-url
+      RetentionInDays: 14
+
+  # ═══════════════════════════════════════════════════
+  #  DYNAMODB — Projects Table
+  # ═══════════════════════════════════════════════════
+
+  ProjectsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    Properties:
+      TableName: !Sub ${ProjectName}-projects
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: orgId
+          AttributeType: S
+        - AttributeName: projectId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: orgId
+          KeyType: HASH
+        - AttributeName: projectId
+          KeyType: RANGE
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Table
+          Value: projects
+
+  # ═══════════════════════════════════════════════════
+  #  DYNAMODB — Tasks Table (with GSI)
+  # ═══════════════════════════════════════════════════
+
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    Properties:
+      TableName: !Sub ${ProjectName}-tasks
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: projectId
+          AttributeType: S
+        - AttributeName: taskId
+          AttributeType: S
+        - AttributeName: orgId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: projectId
+          KeyType: HASH
+        - AttributeName: taskId
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: orgId-createdAt-index
+          KeySchema:
+            - AttributeName: orgId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Table
+          Value: tasks
+
+  # ═══════════════════════════════════════════════════
+  #  DYNAMODB — Organizations Table
+  # ═══════════════════════════════════════════════════
+
+  OrganizationsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    Properties:
+      TableName: !Sub ${ProjectName}-organizations
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: orgId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: orgId
+          KeyType: HASH
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Table
+          Value: organizations
+
+  # ═══════════════════════════════════════════════════
+  #  DYNAMODB — Users Table
+  # ═══════════════════════════════════════════════════
+
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    Properties:
+      TableName: !Sub ${ProjectName}-users
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: orgId
+          AttributeType: S
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: orgId
+          KeyType: HASH
+        - AttributeName: userId
+          KeyType: RANGE
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Table
+          Value: users
+
+  # ═══════════════════════════════════════════════════
+  #  S3 — Frontend Bucket (private, CloudFront OAC)
+  # ═══════════════════════════════════════════════════
+
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ${ProjectName}-frontend-${OwnerName}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Purpose
+          Value: frontend-hosting
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Statement:
+          - Sid: AllowCloudFrontOACOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${FrontendBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+
+  # ═══════════════════════════════════════════════════
+  #  S3 — Uploads Bucket (user files via pre-signed URL)
+  # ═══════════════════════════════════════════════════
+
+  UploadsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ${ProjectName}-uploads-${OwnerName}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldVersions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 90
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - '*'
+            AllowedMethods:
+              - GET
+              - PUT
+              - POST
+              - DELETE
+              - HEAD
+            AllowedOrigins:
+              - !Sub https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net
+              - !Sub https://${CloudFrontDistribution.DomainName}
+            ExposedHeaders:
+              - ETag
+            MaxAge: 3000
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Purpose
+          Value: user-uploads
+
+  # ═══════════════════════════════════════════════════
+  #  CLOUDFRONT — OAC + Distribution
+  # ═══════════════════════════════════════════════════
+
+  CloudFrontOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${ProjectName}-oac
+        Description: OAC — only CloudFront can read from ssp-frontend S3 bucket
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  CloudFrontDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: !Sub SSP Platform — ${ProjectName} frontend by ${OwnerName}
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: S3FrontendOrigin
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+            OriginAccessControlId: !GetAtt CloudFrontOAC.Id
+        DefaultCacheBehavior:
+          TargetOriginId: S3FrontendOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          Compress: true
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+        Restrictions:
+          GeoRestriction:
+            RestrictionType: none
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+  # ═══════════════════════════════════════════════════
+  #  CLOUDWATCH — Alarms
+  # ═══════════════════════════════════════════════════
+
+  LambdaErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${ProjectName}-lambda-errors
+      AlarmDescription: Triggers when Lambda functions have 5 or more errors in 5 minutes
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  Api4xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${ProjectName}-api-4xx
+      AlarmDescription: Triggers on high rate of 4xx errors (auth/validation issues)
+      MetricName: 4XXError
+      Namespace: AWS/ApiGateway
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 20
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      Dimensions:
+        - Name: ApiName
+          Value: !Sub ${ProjectName}-api
+
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${ProjectName}-api-5xx
+      AlarmDescription: Triggers on backend Lambda failures (DynamoDB errors etc)
+      MetricName: 5XXError
+      Namespace: AWS/ApiGateway
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      Dimensions:
+        - Name: ApiName
+          Value: !Sub ${ProjectName}-api
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  OUTPUTS
+# ─────────────────────────────────────────────────────────────────────────────
+Outputs:
+
+  CloudFrontURL:
+    Description: Live URL of the SSP Platform
+    Value: !Sub https://${CloudFrontDistribution.DomainName}
+    Export:
+      Name: !Sub ${ProjectName}-cloudfront-url
+
+  CloudFrontDistributionId:
+    Description: CloudFront Distribution ID (needed for cache invalidation)
+    Value: !Ref CloudFrontDistribution
+    Export:
+      Name: !Sub ${ProjectName}-cloudfront-id
+
+  FrontendBucketName:
+    Description: S3 bucket hosting index.html app.html callback.html
+    Value: !Ref FrontendBucket
+    Export:
+      Name: !Sub ${ProjectName}-frontend-bucket
+
+  UploadsBucketName:
+    Description: S3 bucket for user file uploads via pre-signed URL
+    Value: !Ref UploadsBucket
+    Export:
+      Name: !Sub ${ProjectName}-uploads-bucket
+
+  ApiBaseURL:
+    Description: API Gateway base URL — paste into frontend CONFIG.apiBase
+    Value: !Sub https://${SSPApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}
+    Export:
+      Name: !Sub ${ProjectName}-api-url
+
+  ApiId:
+    Description: API Gateway REST API ID
+    Value: !Ref SSPApi
+    Export:
+      Name: !Sub ${ProjectName}-api-id
+
+  UserPoolId:
+    Description: Cognito User Pool ID — paste into frontend CONFIG.userPoolId
+    Value: !Ref UserPool
+    Export:
+      Name: !Sub ${ProjectName}-user-pool-id
+
+  UserPoolClientId:
+    Description: Cognito App Client ID — paste into frontend CONFIG.clientId
+    Value: !Ref UserPoolClient
+    Export:
+      Name: !Sub ${ProjectName}-client-id
+
+  CognitoHostedUIDomain:
+    Description: Cognito Hosted UI base URL — paste into frontend CONFIG.cognitoDomain
+    Value: !Sub https://${ProjectName}-auth-${OwnerName}.auth.${AWS::Region}.amazoncognito.com
+    Export:
+      Name: !Sub ${ProjectName}-cognito-domain
+
+  ProjectsTableName:
+    Description: DynamoDB projects table
+    Value: !Ref ProjectsTable
+    Export:
+      Name: !Sub ${ProjectName}-projects-table
+
+  TasksTableName:
+    Description: DynamoDB tasks table
+    Value: !Ref TasksTable
+    Export:
+      Name: !Sub ${ProjectName}-tasks-table
+
+  OrganizationsTableName:
+    Description: DynamoDB organizations table
+    Value: !Ref OrganizationsTable
+    Export:
+      Name: !Sub ${ProjectName}-organizations-table
+
+  UsersTableName:
+    Description: DynamoDB users table
+    Value: !Ref UsersTable
+    Export:
+      Name: !Sub ${ProjectName}-users-table
+
+  GetProjectsFunctionArn:
+    Description: ssp-get-projects Lambda ARN
+    Value: !GetAtt GetProjectsFunction.Arn
+
+  CreateProjectFunctionArn:
+    Description: ssp-create-project Lambda ARN
+    Value: !GetAtt CreateProjectFunction.Arn
+
+  GetTasksFunctionArn:
+    Description: ssp-get-tasks Lambda ARN
+    Value: !GetAtt GetTasksFunction.Arn
+
+  CreateTaskFunctionArn:
+    Description: ssp-create-task Lambda ARN
+    Value: !GetAtt CreateTaskFunction.Arn
+
+  PatchTaskFunctionArn:
+    Description: ssp-patch-task Lambda ARN
+    Value: !GetAtt PatchTaskFunction.Arn
+
+  GetUploadUrlFunctionArn:
+    Description: ssp-get-upload-url Lambda ARN
+    Value: !GetAtt GetUploadUrlFunction.Arn

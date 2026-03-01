@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSP — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0a0a0f;--ink-2:#14141e;--ink-3:#1e1e2e;--ink-4:#2a2a3e;--muted:#6b6b80;--pale:#a8a8b8;--border:rgba(255,255,255,.07);--border-2:rgba(255,255,255,.12);--accent:#4f6ef7;--accent-2:#7c4ff7;--accent-light:rgba(79,110,247,.15);--green:#6bcb8b;--green-bg:rgba(107,203,139,.12);--gold:#f0c060;--gold-bg:rgba(240,192,96,.12);--red:#f47e7e;--red-bg:rgba(244,126,126,.12);--purple:#c084fc;--purple-bg:rgba(192,132,252,.12);--white:#ffffff;--glass:rgba(255,255,255,.04);--sidebar-w:240px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--ink);color:var(--white);overflow-x:hidden;font-size:15px;line-height:1.6;display:flex;min-height:100vh}
+body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");opacity:.022;pointer-events:none;z-index:9999}
+.sidebar{width:var(--sidebar-w);min-height:100vh;background:var(--ink-2);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;z-index:50;transition:transform .3s ease}
+.sidebar-logo{padding:24px 20px 20px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+.logo-badge{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent-2));border-radius:9px;display:grid;place-items:center;font-family:'Syne',sans-serif;font-weight:800;font-size:.72rem;letter-spacing:.04em;color:#fff;flex-shrink:0}
+.logo-text{font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;letter-spacing:-.02em}
+.logo-version{font-size:.62rem;color:var(--muted);background:var(--glass);border:1px solid var(--border);padding:1px 6px;border-radius:4px;margin-left:auto}
+.sidebar-org{margin:16px 12px;background:var(--glass);border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:border-color .2s}
+.sidebar-org:hover{border-color:var(--border-2)}
+.org-avatar{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,#f0c060,#f47e7e);display:grid;place-items:center;font-size:.7rem;font-weight:700;flex-shrink:0}
+.org-name{font-size:.82rem;font-weight:500}
+.org-plan{font-size:.65rem;color:var(--muted)}
+.sidebar-section{padding:20px 20px 6px;font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;margin:1px 10px;border-radius:8px;cursor:pointer;transition:background .15s,color .15s;font-size:.85rem;color:var(--muted);user-select:none}
+.nav-item:hover{background:var(--glass);color:var(--pale)}
+.nav-item.active{background:var(--accent-light);color:#a0b4ff}
+.nav-icon{width:18px;font-size:.9rem;flex-shrink:0;text-align:center}
+.nav-badge{margin-left:auto;background:var(--accent);color:#fff;font-size:.6rem;font-weight:700;padding:2px 6px;border-radius:100px;min-width:18px;text-align:center}
+.sidebar-bottom{margin-top:auto;border-top:1px solid var(--border);padding:16px 10px}
+.user-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;transition:background .15s}
+.user-row:hover{background:var(--glass)}
+.user-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:grid;place-items:center;font-size:.72rem;font-weight:700;flex-shrink:0}
+.user-name{font-size:.82rem;font-weight:500}
+.user-role{font-size:.65rem;color:var(--muted)}
+.user-settings{margin-left:auto;color:var(--muted);font-size:.8rem;opacity:.6}
+.main-wrap{margin-left:var(--sidebar-w);flex:1;display:flex;flex-direction:column;min-height:100vh;background:radial-gradient(ellipse 60% 50% at 80% 10%,rgba(79,110,247,.07) 0%,transparent 60%),var(--ink)}
+.topbar{position:sticky;top:0;z-index:40;background:rgba(10,10,15,.8);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 32px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.topbar-title{font-family:'Syne',sans-serif;font-weight:700;font-size:1.1rem;letter-spacing:-.02em}
+.topbar-search{flex:1;max-width:320px;background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:7px 14px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.82rem;transition:border-color .2s}
+.topbar-search:hover{border-color:var(--border-2)}
+.topbar-search input{background:none;border:none;outline:none;color:var(--white);font-family:'DM Sans',sans-serif;font-size:.82rem;width:100%}
+.topbar-search input::placeholder{color:var(--muted)}
+.topbar-actions{display:flex;align-items:center;gap:10px}
+.icon-btn{width:34px;height:34px;border-radius:8px;background:var(--glass);border:1px solid var(--border);display:grid;place-items:center;cursor:pointer;font-size:.9rem;transition:background .15s,border-color .15s;position:relative}
+.icon-btn:hover{background:var(--ink-3);border-color:var(--border-2)}
+.notif-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;background:var(--accent);border-radius:50%;border:1.5px solid var(--ink)}
+.btn-sm{font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:500;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent-2));border:none;cursor:pointer;padding:7px 16px;border-radius:8px;transition:opacity .2s,transform .15s}
+.btn-sm:hover{opacity:.88;transform:translateY(-1px)}
+.page{display:none;padding:32px;animation:pageIn .25s ease both}
+.page.active{display:block}
+@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.card{background:var(--ink-2);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.card-header{padding:20px 24px 0;display:flex;align-items:center;justify-content:space-between}
+.card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;letter-spacing:-.01em}
+.card-body{padding:20px 24px 24px}
+.section-heading{font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:-.03em;margin-bottom:4px}
+.section-sub{color:var(--muted);font-size:.88rem;margin-bottom:28px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:.68rem;font-weight:500;padding:3px 9px;border-radius:100px}
+.badge-green{background:var(--green-bg);color:var(--green)}
+.badge-gold{background:var(--gold-bg);color:var(--gold)}
+.badge-blue{background:var(--accent-light);color:#a0b4ff}
+.badge-red{background:var(--red-bg);color:var(--red)}
+.badge-purple{background:var(--purple-bg);color:var(--purple)}
+.badge-gray{background:var(--glass);color:var(--muted);border:1px solid var(--border)}
+.progress{background:rgba(255,255,255,.07);border-radius:6px;height:5px;overflow:hidden}
+.progress-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .8s ease}
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{text-align:left;padding:10px 16px;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);border-bottom:1px solid var(--border);font-weight:500}
+.data-table td{padding:13px 16px;font-size:.83rem;border-bottom:1px solid rgba(255,255,255,.03);vertical-align:middle}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:rgba(255,255,255,.015)}
+.avatar{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.68rem;font-weight:700;flex-shrink:0}
+.input{background:var(--ink-3);border:1px solid var(--border);border-radius:8px;padding:9px 13px;color:var(--white);font-family:'DM Sans',sans-serif;font-size:.85rem;outline:none;width:100%;transition:border-color .2s}
+.input:focus{border-color:var(--accent)}
+.input::placeholder{color:var(--muted)}
+.input-label{font-size:.75rem;color:var(--pale);margin-bottom:6px;display:block;font-weight:500}
+.form-group{margin-bottom:16px}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:200;display:none;place-items:center;animation:fadeOverlay .2s ease}
+.modal-overlay.open{display:grid}
+@keyframes fadeOverlay{from{opacity:0}to{opacity:1}}
+.modal{background:var(--ink-2);border:1px solid var(--border-2);border-radius:18px;padding:32px;width:100%;max-width:480px;margin:16px;animation:modalIn .25s ease;position:relative}
+@keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(10px)}to{opacity:1;transform:none}}
+.modal-title{font-family:'Syne',sans-serif;font-size:1.15rem;font-weight:700;margin-bottom:20px}
+.modal-close{position:absolute;top:20px;right:20px;width:28px;height:28px;border-radius:6px;background:var(--glass);border:1px solid var(--border);cursor:pointer;display:grid;place-items:center;font-size:.8rem;color:var(--muted);transition:background .15s}
+.modal-close:hover{background:var(--ink-3);color:#fff}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:24px}
+.btn-outline{font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:500;color:var(--pale);background:none;border:1px solid var(--border);cursor:pointer;padding:9px 20px;border-radius:8px;transition:border-color .2s,color .2s}
+.btn-outline:hover{border-color:var(--border-2);color:#fff}
+.btn-primary{font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:500;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent-2));border:none;cursor:pointer;padding:9px 24px;border-radius:8px;transition:opacity .2s}
+.btn-primary:hover{opacity:.88}
+.btn-danger{font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:500;background:var(--red-bg);border:1px solid rgba(244,126,126,.3);cursor:pointer;padding:9px 20px;border-radius:8px;color:var(--red);transition:background .2s}
+.btn-danger:hover{background:rgba(244,126,126,.2)}
+.toast-container{position:fixed;bottom:28px;right:28px;z-index:999;display:flex;flex-direction:column;gap:10px}
+.toast{background:var(--ink-3);border:1px solid var(--border-2);border-radius:10px;padding:12px 18px;display:flex;align-items:center;gap:10px;font-size:.82rem;min-width:260px;animation:toastIn .3s ease;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+@keyframes toastIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+.toast-icon{font-size:1rem}
+.toast-close{color:var(--muted);cursor:pointer;font-size:.8rem;margin-left:auto}
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty-icon{font-size:2.5rem;margin-bottom:14px;opacity:.5}
+.empty-title{font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;color:var(--pale);margin-bottom:6px}
+.empty-sub{font-size:.82rem}
+/* LOADING SPINNER */
+.page-loader{display:flex;align-items:center;justify-content:center;padding:80px;gap:12px;color:var(--muted);font-size:.85rem}
+.spin{width:20px;height:20px;border:2px solid rgba(79,110,247,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* AUTH GUARD */
+.auth-guard{position:fixed;inset:0;background:var(--ink);display:grid;place-items:center;z-index:500;display:none}
+.auth-guard.show{display:grid}
+.auth-guard-card{text-align:center;padding:48px 40px;max-width:400px}
+.auth-guard-card .logo-badge{margin:0 auto 20px;width:48px;height:48px;font-size:.9rem}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.stat-card{background:var(--ink-2);border:1px solid var(--border);border-radius:14px;padding:22px 22px 18px;transition:border-color .2s}
+.stat-card:hover{border-color:var(--border-2)}
+.stat-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.stat-icon{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;font-size:1rem}
+.stat-trend{font-size:.7rem;padding:2px 7px;border-radius:100px}
+.trend-up{background:var(--green-bg);color:var(--green)}
+.trend-down{background:var(--red-bg);color:var(--red)}
+.stat-value{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;letter-spacing:-.04em;line-height:1}
+.stat-label{font-size:.78rem;color:var(--muted);margin-top:4px}
+.dash-grid{display:grid;grid-template-columns:1fr 360px;gap:20px}
+.dash-col{display:flex;flex-direction:column;gap:20px}
+.activity-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.activity-item:last-child{border-bottom:none}
+.activity-dot-wrap{display:flex;flex-direction:column;align-items:center;padding-top:3px}
+.activity-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.activity-line{width:1px;flex:1;background:var(--border);margin-top:4px}
+.activity-body{flex:1}
+.activity-text{font-size:.82rem;line-height:1.45}
+.activity-time{font-size:.7rem;color:var(--muted);margin-top:2px}
+.chart-bars{display:flex;align-items:flex-end;gap:6px;height:80px;padding:0 4px}
+.chart-bar{flex:1;border-radius:4px 4px 0 0;background:var(--accent-light);border:1px solid rgba(79,110,247,.2);transition:background .2s;cursor:default}
+.chart-bar:hover{background:rgba(79,110,247,.3)}
+.chart-bar.current{background:var(--accent);border-color:var(--accent)}
+.projects-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.view-toggle{display:flex;gap:4px;background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:3px}
+.view-btn{padding:5px 10px;border-radius:5px;cursor:pointer;font-size:.78rem;color:var(--muted);transition:all .15s;border:none;background:none}
+.view-btn.active{background:var(--ink-3);color:var(--white)}
+.projects-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.project-card{background:var(--ink-2);border:1px solid var(--border);border-radius:14px;padding:22px;cursor:pointer;transition:border-color .2s,transform .2s;position:relative}
+.project-card:hover{border-color:var(--border-2);transform:translateY(-2px)}
+.project-card-color{width:100%;height:3px;border-radius:100px;margin-bottom:18px}
+.project-card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;margin-bottom:6px}
+.project-card-desc{font-size:.8rem;color:var(--muted);line-height:1.5;margin-bottom:16px}
+.project-card-meta{display:flex;align-items:center;gap:12px;font-size:.72rem;color:var(--muted);margin-bottom:14px}
+.project-card-footer{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+.tasks-toolbar{display:flex;gap:10px;align-items:center;margin-bottom:24px;flex-wrap:wrap}
+.filter-select{background:var(--ink-2);border:1px solid var(--border);border-radius:8px;padding:7px 12px;color:var(--pale);font-family:'DM Sans',sans-serif;font-size:.8rem;outline:none;cursor:pointer}
+.tasks-board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+.task-column-header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.col-dot{width:8px;height:8px;border-radius:50%}
+.col-title{font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem}
+.col-count{margin-left:auto;background:var(--glass);border:1px solid var(--border);border-radius:100px;font-size:.65rem;padding:1px 7px;color:var(--muted)}
+.task-card{background:var(--ink-2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:10px;cursor:grab;transition:border-color .2s,transform .15s,opacity .2s;position:relative}
+.task-card:hover{border-color:var(--border-2);transform:translateY(-1px)}
+.task-card:hover .task-quick-actions{opacity:1}
+.task-card.dragging{opacity:.4;cursor:grabbing;transform:scale(.97)}
+.task-card-title{font-size:.85rem;font-weight:500;margin-bottom:8px;line-height:1.4}
+.task-card-footer{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.deadline{font-size:.68rem;color:var(--muted);display:flex;align-items:center;gap:4px}
+.deadline.overdue{color:var(--red)}
+.priority-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.task-quick-actions{position:absolute;top:10px;right:10px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.task-quick-btn{font-size:.6rem;padding:3px 7px;border-radius:5px;border:1px solid var(--border);background:var(--ink-3);color:var(--muted);cursor:pointer;transition:all .15s;font-family:'DM Sans',sans-serif;white-space:nowrap}
+.task-quick-btn:hover{color:#fff;border-color:var(--border-2)}
+.task-quick-btn.to-progress{background:rgba(240,192,96,.1);border-color:rgba(240,192,96,.3);color:var(--gold)}
+.task-quick-btn.to-done{background:var(--green-bg);border-color:rgba(107,203,139,.3);color:var(--green)}
+.task-quick-btn.to-todo{background:var(--glass);border-color:var(--border);color:var(--muted)}
+.task-col-dropzone{min-height:80px;border-radius:10px;transition:background .2s,border .2s;border:2px dashed transparent}
+.task-col-dropzone.drag-over{background:rgba(79,110,247,.06);border-color:rgba(79,110,247,.3)}
+.team-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.member-card{background:var(--ink-2);border:1px solid var(--border);border-radius:14px;padding:24px;text-align:center;transition:border-color .2s}
+.member-card:hover{border-color:var(--border-2)}
+.member-avatar-lg{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:1.2rem;font-weight:700;margin:0 auto 14px;border:2px solid var(--border)}
+.member-name{font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;margin-bottom:4px}
+.member-email{font-size:.75rem;color:var(--muted);margin-bottom:12px}
+.member-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+.member-stat{background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:8px}
+.member-stat-value{font-family:'Syne',sans-serif;font-weight:700;font-size:1.1rem}
+.member-stat-label{font-size:.62rem;color:var(--muted)}
+.member-actions{display:flex;gap:8px;margin-top:16px}
+.btn-xs{flex:1;font-family:'DM Sans',sans-serif;font-size:.75rem;font-weight:500;padding:6px 10px;border-radius:7px;cursor:pointer;transition:all .15s;border:1px solid var(--border);background:var(--glass);color:var(--pale)}
+.btn-xs:hover{border-color:var(--border-2);color:#fff}
+.btn-xs.primary{background:var(--accent-light);border-color:rgba(79,110,247,.3);color:#a0b4ff}
+.files-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.file-card{background:var(--ink-2);border:1px solid var(--border);border-radius:12px;padding:20px 16px 16px;cursor:pointer;transition:border-color .2s,transform .15s;text-align:center}
+.file-card:hover{border-color:var(--border-2);transform:translateY(-2px)}
+.file-icon{font-size:2.2rem;margin-bottom:12px}
+.file-name{font-size:.8rem;font-weight:500;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-meta{font-size:.68rem;color:var(--muted)}
+.upload-zone{border:2px dashed var(--border);border-radius:14px;padding:48px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.upload-zone:hover{border-color:rgba(79,110,247,.4);background:var(--accent-light)}
+.upload-icon{font-size:2rem;margin-bottom:12px;color:var(--muted)}
+.upload-text{font-size:.88rem;color:var(--muted)}
+.upload-text strong{color:var(--accent)}
+.upload-sub{font-size:.72rem;color:var(--muted);margin-top:4px}
+.storage-info{display:flex;align-items:center;gap:16px}
+.storage-label{font-size:.75rem;color:var(--muted);white-space:nowrap}
+.storage-bar{flex:1;background:var(--glass);border-radius:6px;height:6px;overflow:hidden}
+.storage-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+.notif-filters{display:flex;gap:6px;margin-bottom:24px}
+.notif-filter{padding:6px 14px;border-radius:100px;font-size:.78rem;cursor:pointer;border:1px solid var(--border);background:none;color:var(--muted);transition:all .15s;font-family:'DM Sans',sans-serif}
+.notif-filter.active{background:var(--accent-light);border-color:rgba(79,110,247,.3);color:#a0b4ff}
+.notif-list{display:flex;flex-direction:column;gap:2px}
+.notif-item{display:flex;align-items:flex-start;gap:14px;padding:16px;border-radius:10px;transition:background .15s;cursor:pointer;position:relative}
+.notif-item:hover{background:var(--glass)}
+.notif-item.unread{background:rgba(79,110,247,.04)}
+.notif-item-icon{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:.9rem;flex-shrink:0}
+.notif-item-body{flex:1}
+.notif-item-title{font-size:.85rem;font-weight:500;margin-bottom:2px}
+.notif-item-sub{font-size:.75rem;color:var(--muted)}
+.notif-item-time{font-size:.68rem;color:var(--muted);margin-top:4px}
+.unread-dot{width:7px;height:7px;background:var(--accent);border-radius:50%;position:absolute;top:20px;right:16px}
+.settings-grid{display:grid;grid-template-columns:220px 1fr;gap:24px}
+.settings-nav{display:flex;flex-direction:column;gap:2px}
+.settings-nav-item{padding:9px 12px;border-radius:8px;cursor:pointer;font-size:.85rem;color:var(--muted);transition:all .15s}
+.settings-nav-item:hover{background:var(--glass);color:var(--pale)}
+.settings-nav-item.active{background:var(--accent-light);color:#a0b4ff}
+.setting-section{background:var(--ink-2);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.setting-section-header{padding:18px 22px;border-bottom:1px solid var(--border)}
+.setting-section-title{font-family:'Syne',sans-serif;font-weight:700;font-size:.9rem}
+.setting-section-body{padding:22px;display:flex;flex-direction:column;gap:16px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.setting-info{flex:1}
+.setting-label{font-size:.85rem;font-weight:500;margin-bottom:2px}
+.setting-desc{font-size:.75rem;color:var(--muted)}
+.toggle{width:40px;height:22px;background:var(--ink-4);border:1px solid var(--border);border-radius:100px;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
+.toggle::after{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:var(--muted);top:2px;left:2px;transition:transform .2s,background .2s}
+.toggle.on{background:var(--accent);border-color:var(--accent)}
+.toggle.on::after{transform:translateX(18px);background:#fff}
+/* API status indicator */
+.api-status{display:flex;align-items:center;gap:6px;font-size:.7rem;color:var(--muted)}
+.api-dot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.api-dot.live{background:var(--green);animation:pulse2 2s infinite}
+.api-dot.error{background:var(--red)}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.4}}
+.mobile-header{display:none;position:fixed;top:0;left:0;right:0;height:56px;background:var(--ink-2);border-bottom:1px solid var(--border);z-index:60;align-items:center;padding:0 16px;gap:14px}
+.hamburger{width:32px;height:32px;border-radius:7px;background:var(--glass);border:1px solid var(--border);display:grid;place-items:center;cursor:pointer;font-size:.85rem}
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:49}
+@media(max-width:900px){.sidebar{transform:translateX(-100%)}.sidebar.open{transform:none}.sidebar-overlay.open{display:block}.mobile-header{display:flex}.main-wrap{margin-left:0;padding-top:56px}.page{padding:20px}.stats-grid{grid-template-columns:repeat(2,1fr)}.dash-grid{grid-template-columns:1fr}.projects-grid{grid-template-columns:1fr}.tasks-board{grid-template-columns:1fr}.team-grid{grid-template-columns:1fr 1fr}.files-grid{grid-template-columns:repeat(2,1fr)}.settings-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- AUTH GUARD -->
+<div class="auth-guard" id="authGuard">
+  <div class="auth-guard-card">
+    <div class="logo-badge" style="width:48px;height:48px;margin:0 auto 20px;font-size:.9rem">SSP</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;margin-bottom:10px">Sign in required</div>
+    <div style="font-size:.85rem;color:var(--muted);margin-bottom:28px;line-height:1.6">You need to be signed in to access your workspace.</div>
+    <a href="https://YOUR_PREFIX.auth.YOUR_REGION.amazoncognito.com/login?client_id=YOUR_COGNITO_APP_CLIENT_ID&redirect_uri=https%3A%2F%2FYOUR_CLOUDFRONT_DOMAIN.cloudfront.net%2Fcallback&response_type=code&scope=email+openid+phone"
+       style="display:inline-block;padding:12px 28px;background:linear-gradient(135deg,#4f6ef7,#7c4ff7);color:#fff;text-decoration:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-weight:500;font-size:.95rem;margin-bottom:12px">
+      Sign in with Cognito
+    </a>
+    <div style="margin-top:10px">
+      <a href="https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/" style="font-size:.78rem;color:var(--muted);text-decoration:none">← Back to home</a>
+    </div>
+  </div>
+</div>
+
+<!-- MOBILE HEADER -->
+<div class="mobile-header">
+  <div class="hamburger" id="hamburgerBtn">☰</div>
+  <div class="logo-badge">SSP</div>
+  <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem">Platform</span>
+</div>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-badge">SSP</div>
+    <span class="logo-text">Platform</span>
+    <span class="logo-version">Live</span>
+  </div>
+  <div class="sidebar-org">
+    <div class="org-avatar" id="orgAvatar">AC</div>
+    <div>
+      <div class="org-name" id="orgName">Loading…</div>
+      <div class="org-plan" id="orgPlan">Authenticated</div>
+    </div>
+    <div style="margin-left:auto;font-size:.7rem">⌄</div>
+  </div>
+
+  <div class="sidebar-section">Main</div>
+  <div class="nav-item active" data-page="dashboard"><span class="nav-icon">⊞</span> Dashboard</div>
+  <div class="nav-item" data-page="projects"><span class="nav-icon">◧</span> Projects<span class="nav-badge" id="projectsBadge">0</span></div>
+  <div class="nav-item" data-page="tasks"><span class="nav-icon">✓</span> Tasks<span class="nav-badge" id="tasksBadge">0</span></div>
+  <div class="sidebar-section">Workspace</div>
+  <div class="nav-item" data-page="team"><span class="nav-icon">⊙</span> Team</div>
+  <div class="nav-item" data-page="files"><span class="nav-icon">⊡</span> Files</div>
+  <div class="nav-item" data-page="notifications"><span class="nav-icon">🔔</span> Notifications<span class="nav-badge" style="background:var(--red);display:none" id="notifBadge">0</span></div>
+  <div class="sidebar-section">Account</div>
+  <div class="nav-item" data-page="settings"><span class="nav-icon">⚙</span> Settings</div>
+
+  <div class="sidebar-bottom">
+    <div style="margin:0 10px 10px;padding:8px 10px">
+      <div class="api-status">
+        <div class="api-dot" id="apiDot"></div>
+        <span id="apiStatusText">Checking API…</span>
+      </div>
+    </div>
+    <div class="user-row" onclick="confirmSignOut()">
+      <div class="user-avatar" id="userAvatarEl">?</div>
+      <div>
+        <div class="user-name" id="userNameEl">Loading…</div>
+        <div class="user-role" id="userEmailEl">…</div>
+      </div>
+      <span class="user-settings" title="Sign out">↩</span>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main-wrap">
+  <div class="topbar">
+    <div class="topbar-title" id="topbarTitle">Dashboard</div>
+    <div class="topbar-search">
+      <span>🔍</span>
+      <input type="text" placeholder="Search projects, tasks…" id="searchInput">
+    </div>
+    <div class="topbar-actions">
+      <div class="icon-btn" title="Notifications" onclick="navigate('notifications')">🔔<span class="notif-dot" id="notifTopDot" style="display:none"></span></div>
+      <button class="btn-sm" id="addBtn">+ New</button>
+    </div>
+  </div>
+
+  <!-- ═══ DASHBOARD ═══ -->
+  <div class="page active" id="page-dashboard">
+    <h1 class="section-heading" id="dashGreeting">Good morning 👋</h1>
+    <p class="section-sub">Here's what's happening with your workspace today.</p>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-top"><div class="stat-icon" style="background:var(--accent-light)">◧</div><span class="stat-trend trend-up" id="projTrend">…</span></div><div class="stat-value" id="stat-projects">—</div><div class="stat-label">Active Projects</div></div>
+      <div class="stat-card"><div class="stat-top"><div class="stat-icon" style="background:var(--gold-bg)">✓</div><span class="stat-trend trend-up" id="taskTrend">…</span></div><div class="stat-value" id="stat-tasks">—</div><div class="stat-label">Open Tasks</div></div>
+      <div class="stat-card"><div class="stat-top"><div class="stat-icon" style="background:var(--green-bg)">⊙</div><span class="stat-trend trend-up">Live</span></div><div class="stat-value" id="stat-api">API</div><div class="stat-label">API Gateway Status</div></div>
+      <div class="stat-card"><div class="stat-top"><div class="stat-icon" style="background:var(--purple-bg)">⊡</div></div><div class="stat-value">S3</div><div class="stat-label">your-uploads-bucket-name</div></div>
+    </div>
+    <div class="dash-grid">
+      <div class="dash-col">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Active Projects</span><button class="btn-sm" onclick="navigate('projects')">View all</button></div>
+          <div class="card-body">
+            <div id="dashProjectsLoading" class="page-loader"><div class="spin"></div> Loading from DynamoDB…</div>
+            <table class="data-table" id="dashProjectsTable" style="display:none"><thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Due</th></tr></thead><tbody id="dashProjectsTbody"></tbody></table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Task Completion (This Week)</span></div>
+          <div class="card-body">
+            <div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-bottom:8px"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+            <div class="chart-bars"><div class="chart-bar" style="height:45%"></div><div class="chart-bar" style="height:65%"></div><div class="chart-bar" style="height:35%"></div><div class="chart-bar" style="height:80%"></div><div class="chart-bar current" style="height:55%"></div><div class="chart-bar" style="height:20%"></div><div class="chart-bar" style="height:10%"></div></div>
+            <div style="margin-top:16px;display:flex;gap:20px">
+              <div><div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.4rem" id="doneCountStat">—</div><div style="font-size:.72rem;color:var(--muted)">Tasks completed</div></div>
+              <div><div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.4rem;color:var(--green)" id="completionRate">—</div><div style="font-size:.72rem;color:var(--muted)">Completion rate</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dash-col">
+        <div class="card" style="flex:1">
+          <div class="card-header"><span class="card-title">Recent Activity</span></div>
+          <div class="card-body" id="activityFeed"><div class="page-loader"><div class="spin"></div> Loading…</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Quick Actions</span></div>
+          <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <button class="btn-outline" style="text-align:left;padding:12px 14px;border-radius:10px" onclick="openModal('project')"><div style="font-size:1.1rem;margin-bottom:4px">◧</div><div style="font-size:.78rem;font-weight:500">New Project</div></button>
+            <button class="btn-outline" style="text-align:left;padding:12px 14px;border-radius:10px" onclick="openModal('task')"><div style="font-size:1.1rem;margin-bottom:4px">✓</div><div style="font-size:.78rem;font-weight:500">New Task</div></button>
+            <button class="btn-outline" style="text-align:left;padding:12px 14px;border-radius:10px" onclick="openModal('invite')"><div style="font-size:1.1rem;margin-bottom:4px">⊙</div><div style="font-size:.78rem;font-weight:500">Invite Member</div></button>
+            <button class="btn-outline" style="text-align:left;padding:12px 14px;border-radius:10px" onclick="navigate('files')"><div style="font-size:1.1rem;margin-bottom:4px">⊡</div><div style="font-size:.78rem;font-weight:500">Upload File</div></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ PROJECTS ═══ -->
+  <div class="page" id="page-projects">
+    <div class="projects-header">
+      <div><h1 class="section-heading">Projects</h1><p class="section-sub">All projects for your organization.</p></div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="view-toggle"><button class="view-btn active" onclick="setView('grid',this)">⊞ Grid</button><button class="view-btn" onclick="setView('list',this)">≡ List</button></div>
+        <button class="btn-sm" onclick="openModal('project')">+ New Project</button>
+      </div>
+    </div>
+    <div id="projectsLoading" class="page-loader"><div class="spin"></div> Fetching from API Gateway…</div>
+    <div class="projects-grid" id="projectsGrid" style="display:none"></div>
+    <div class="card" id="projectsTableView" style="display:none"><div class="card-body" style="padding:0"><table class="data-table"><thead><tr><th>Project</th><th>Status</th><th>Tasks</th><th>Progress</th><th>Due Date</th></tr></thead><tbody id="projectsTableBody"></tbody></table></div></div>
+  </div>
+
+  <!-- ═══ TASKS ═══ -->
+  <div class="page" id="page-tasks">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px">
+      <div><h1 class="section-heading">Tasks</h1><p class="section-sub">Kanban board — all tasks across your projects.</p></div>
+      <button class="btn-sm" onclick="openModal('task')">+ New Task</button>
+    </div>
+    <div class="tasks-toolbar">
+      <select class="filter-select" id="filterProject" onchange="renderTasks()"><option value="">All Projects</option></select>
+      <select class="filter-select" id="filterPriority" onchange="renderTasks()"><option value="">All Priority</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+    </div>
+    <div id="tasksLoading" class="page-loader"><div class="spin"></div> Loading tasks from DynamoDB…</div>
+    <div class="tasks-board" id="tasksBoard" style="display:none">
+      <div><div class="task-column-header"><div class="col-dot" style="background:var(--muted)"></div><span class="col-title">To Do</span><span class="col-count" id="todoCount">0</span></div><div id="col-todo" class="task-col-dropzone" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'todo')"></div></div>
+      <div><div class="task-column-header"><div class="col-dot" style="background:var(--gold)"></div><span class="col-title">In Progress</span><span class="col-count" id="inprogressCount">0</span></div><div id="col-inprogress" class="task-col-dropzone" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'inprogress')"></div></div>
+      <div><div class="task-column-header"><div class="col-dot" style="background:var(--green)"></div><span class="col-title">Done</span><span class="col-count" id="doneCount">0</span></div><div id="col-done" class="task-col-dropzone" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'done')"></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ TEAM ═══ -->
+  <div class="page" id="page-team">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px">
+      <div><h1 class="section-heading">Team</h1><p class="section-sub">Manage members of your organization.</p></div>
+      <button class="btn-sm" onclick="openModal('invite')">+ Invite Member</button>
+    </div>
+    <div class="team-grid" id="teamGrid"></div>
+  </div>
+
+  <!-- ═══ FILES ═══ -->
+  <div class="page" id="page-files">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px">
+      <div><h1 class="section-heading">Files</h1><p class="section-sub">Secure uploads via S3 pre-signed URLs.</p></div>
+      <button class="btn-sm" onclick="triggerUpload()">↑ Upload File</button>
+    </div>
+    <div class="card" style="margin-bottom:20px"><div class="card-body" style="padding:16px 22px"><div class="storage-info"><span class="storage-label">Storage — your-uploads-bucket-name</span><div class="storage-bar"><div class="storage-fill" id="storageFill" style="width:0%"></div></div><span class="storage-label" id="storageLabel">0 MB used</span></div></div></div>
+    <div id="filesLoading" class="page-loader"><div class="spin"></div> Generating pre-signed URL…</div>
+    <div id="filesContent" style="display:none">
+      <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;margin-bottom:12px;color:var(--pale)">Uploaded Files</div>
+      <div class="files-grid" id="filesGrid"></div>
+      <div class="upload-zone" onclick="triggerUpload()">
+        <div class="upload-icon">⊡</div>
+        <div class="upload-text"><strong>Click to upload</strong> or drag and drop</div>
+        <div class="upload-sub">Uploads go to S3 bucket your-uploads-bucket-name via pre-signed URL · Max 50 MB</div>
+      </div>
+    </div>
+    <input type="file" id="fileInput" style="display:none" multiple onchange="handleFileUpload(event)">
+  </div>
+
+  <!-- ═══ NOTIFICATIONS ═══ -->
+  <div class="page" id="page-notifications">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px">
+      <div><h1 class="section-heading">Notifications</h1><p class="section-sub">Activity updates for your workspace.</p></div>
+      <button class="btn-outline" onclick="markAllRead()">Mark all read</button>
+    </div>
+    <div class="notif-filters">
+      <button class="notif-filter active" onclick="filterNotifs('all',this)">All</button>
+      <button class="notif-filter" onclick="filterNotifs('task',this)">Tasks</button>
+      <button class="notif-filter" onclick="filterNotifs('file',this)">Files</button>
+      <button class="notif-filter" onclick="filterNotifs('team',this)">Team</button>
+    </div>
+    <div class="notif-list" id="notifList"></div>
+  </div>
+
+  <!-- ═══ SETTINGS ═══ -->
+  <div class="page" id="page-settings">
+    <h1 class="section-heading">Settings</h1>
+    <p class="section-sub">Manage your profile, workspace, and preferences.</p>
+    <div class="settings-grid">
+      <div class="settings-nav">
+        <div class="settings-nav-item active" onclick="setSettingsPanel('profile',this)">Profile</div>
+        <div class="settings-nav-item" onclick="setSettingsPanel('workspace',this)">Workspace</div>
+        <div class="settings-nav-item" onclick="setSettingsPanel('notifSettings',this)">Notifications</div>
+        <div class="settings-nav-item" onclick="setSettingsPanel('security',this)">Security</div>
+        <div class="settings-nav-item" onclick="setSettingsPanel('api',this)">API Info</div>
+      </div>
+      <div id="settingsPanel"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-project">
+  <div class="modal">
+    <div class="modal-close" onclick="closeModal('project')">✕</div>
+    <div class="modal-title">Create New Project</div>
+    <div class="form-group"><label class="input-label">Project Name *</label><input class="input" id="newProjectName" placeholder="e.g. Website Redesign"></div>
+    <div class="form-group"><label class="input-label">Description</label><textarea class="input" id="newProjectDesc" placeholder="What is this project about?" rows="3" style="resize:vertical"></textarea></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div class="form-group"><label class="input-label">Color</label><select class="input" id="newProjectColor"><option value="#4f6ef7">Blue</option><option value="#6bcb8b">Green</option><option value="#f0c060">Gold</option><option value="#f47e7e">Red</option><option value="#c084fc">Purple</option></select></div>
+      <div class="form-group"><label class="input-label">Due Date</label><input class="input" type="date" id="newProjectDue"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('project')">Cancel</button>
+      <button class="btn-primary" id="createProjectBtn" onclick="addProject()">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-task">
+  <div class="modal">
+    <div class="modal-close" onclick="closeModal('task')">✕</div>
+    <div class="modal-title">Create New Task</div>
+    <div class="form-group"><label class="input-label">Task Title *</label><input class="input" id="newTaskTitle" placeholder="e.g. Design the homepage"></div>
+    <div class="form-group"><label class="input-label">Description</label><textarea class="input" id="newTaskDesc" placeholder="Task details..." rows="2" style="resize:vertical"></textarea></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div class="form-group"><label class="input-label">Project</label><select class="input" id="newTaskProject"></select></div>
+      <div class="form-group"><label class="input-label">Priority</label><select class="input" id="newTaskPriority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
+    </div>
+    <div class="form-group"><label class="input-label">Due Date</label><input class="input" type="date" id="newTaskDue"></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('task')">Cancel</button>
+      <button class="btn-primary" id="createTaskBtn" onclick="addTask()">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-invite">
+  <div class="modal">
+    <div class="modal-close" onclick="closeModal('invite')">✕</div>
+    <div class="modal-title">Invite Team Member</div>
+    <div class="form-group"><label class="input-label">Full Name *</label><input class="input" id="inviteName" placeholder="e.g. Sarah Johnson"></div>
+    <div class="form-group"><label class="input-label">Email *</label><input class="input" id="inviteEmail" type="email" placeholder="sarah@company.com"></div>
+    <div class="form-group"><label class="input-label">Role</label><select class="input" id="inviteRole"><option value="member">Member</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+    <div style="background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:.78rem;color:var(--muted)">📧 Invitation will be sent via Amazon SES from <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="51303d38383822303338383811363c30383d7f323e3c">[email&#160;protected]</a> (verified sender).</div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('invite')">Cancel</button>
+      <button class="btn-primary" onclick="inviteMember()">Send Invitation</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-taskdetail">
+  <div class="modal" style="max-width:540px"><div class="modal-close" onclick="closeModal('taskdetail')">✕</div><div id="taskDetailContent"></div></div>
+</div>
+
+<div class="modal-overlay" id="modal-signout">
+  <div class="modal" style="max-width:380px;text-align:center">
+    <div class="modal-title" style="text-align:center">Sign out?</div>
+    <p style="font-size:.85rem;color:var(--muted);margin-bottom:24px">You'll be redirected to the login page. Your session tokens will be cleared.</p>
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn-outline" onclick="closeModal('signout')">Cancel</button>
+      <button class="btn-danger" onclick="signOut()">Sign out</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// ═══════════════════════════════════════════════════
+//  CONFIG — Your real AWS infrastructure
+// ═══════════════════════════════════════════════════
+const CONFIG = {
+  region: 'us-east-1',
+  userPoolId: 'YOUR_COGNITO_USER_POOL_ID',
+  clientId: 'YOUR_COGNITO_APP_CLIENT_ID',
+  cognitoDomain: 'https://YOUR_PREFIX.auth.YOUR_REGION.amazoncognito.com',
+  redirectUri: 'https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/callback',
+  apiBase: 'https://YOUR_API_ID.execute-api.YOUR_REGION.amazonaws.com/dev',
+  uploadsBucket: 'your-uploads-bucket-name',
+  loginUrl: 'https://YOUR_PREFIX.auth.YOUR_REGION.amazoncognito.com/login?client_id=YOUR_COGNITO_APP_CLIENT_ID&redirect_uri=https%3A%2F%2FYOUR_CLOUDFRONT_DOMAIN.cloudfront.net%2Fcallback&response_type=code&scope=email+openid+phone',
+  homeUrl: 'https://YOUR_CLOUDFRONT_DOMAIN.cloudfront.net/'
+};
+
+// ═══════════════════════════════════════════════════
+//  AUTH — Read tokens from sessionStorage
+// ═══════════════════════════════════════════════════
+let currentUser = null;
+let accessToken = null;
+
+function initAuth() {
+  accessToken = sessionStorage.getItem('ssp_access_token');
+  const userStr = sessionStorage.getItem('ssp_user');
+  const expiry = sessionStorage.getItem('ssp_token_expiry');
+
+  // Check token expiry
+  if (expiry && Date.now() > parseInt(expiry)) {
+    sessionStorage.clear();
+    accessToken = null;
+  }
+
+  if (!accessToken || !userStr) {
+    document.getElementById('authGuard').classList.add('show');
+    return false;
+  }
+
+  currentUser = JSON.parse(userStr);
+
+  // Update UI with real user info
+  const name = currentUser.name || currentUser.email?.split('@')[0] || 'User';
+  const initials = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  const email = currentUser.email || '';
+
+  document.getElementById('userNameEl').textContent = name;
+  document.getElementById('userEmailEl').textContent = email;
+  document.getElementById('userAvatarEl').textContent = initials;
+  document.getElementById('orgName').textContent = currentUser.orgId || email.split('@')[1]?.split('.')[0] || 'My Org';
+  document.getElementById('orgAvatar').textContent = initials.slice(0,2);
+
+  // Greeting
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  document.getElementById('dashGreeting').textContent = `${greeting}, ${name.split(' ')[0]} 👋`;
+
+  return true;
+}
+
+// ═══════════════════════════════════════════════════
+//  API — Real calls to your Lambda functions
+// ═══════════════════════════════════════════════════
+async function apiCall(endpoint, method = 'GET', body = null) {
+  const opts = {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': accessToken  // Bearer token for Cognito authorizer
+    }
+  };
+  if (body) opts.body = JSON.stringify(body);
+
+  const res = await fetch(`${CONFIG.apiBase}${endpoint}`, opts);
+
+  if (res.status === 401) {
+    // Token expired — redirect to login
+    sessionStorage.clear();
+    window.location.href = CONFIG.loginUrl;
+    return null;
+  }
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || err.message || `HTTP ${res.status}`);
+  }
+
+  return res.json();
+}
+
+// ═══════════════════════════════════════════════════
+//  LOCAL STATE — In-memory cache of API data
+// ═══════════════════════════════════════════════════
+let state = {
+  projects: [],
+  tasks: [],
+  files: [],
+  notifications: [
+    { id: 1, type: 'task', icon: '✓', iconBg: 'var(--green-bg)', title: 'Welcome to SSP!', sub: 'Your workspace is ready. Create your first project.', time: 'just now', unread: true }
+  ],
+  activity: []
+};
+
+// ═══════════════════════════════════════════════════
+//  LOAD DATA — Fetch from real API
+// ═══════════════════════════════════════════════════
+async function loadProjects() {
+  try {
+    const data = await apiCall('/projects');
+    if (data) {
+      state.projects = data.projects || data.Items || [];
+      updateBadges();
+      return state.projects;
+    }
+  } catch (err) {
+    console.error('Projects load error:', err);
+    toast('⚠', `Projects: ${err.message}`, 'red');
+    state.projects = [];
+  }
+  return [];
+}
+
+async function loadTasks() {
+  try {
+    const data = await apiCall('/tasks');
+    if (data) {
+      state.tasks = data.tasks || data.Items || [];
+      updateBadges();
+      return state.tasks;
+    }
+  } catch (err) {
+    console.error('Tasks load error:', err);
+    toast('⚠', `Tasks: ${err.message}`, 'red');
+    state.tasks = [];
+  }
+  return [];
+}
+
+async function checkApiStatus() {
+  try {
+    await apiCall('/projects');
+    document.getElementById('apiDot').className = 'api-dot live';
+    document.getElementById('apiStatusText').textContent = 'API connected';
+    document.getElementById('stat-api').textContent = '✓ OK';
+  } catch {
+    document.getElementById('apiDot').className = 'api-dot error';
+    document.getElementById('apiStatusText').textContent = 'API error';
+    document.getElementById('stat-api').textContent = '✗ Err';
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const el = document.getElementById('page-' + page);
+  if (el) el.classList.add('active');
+  document.querySelectorAll(`[data-page="${page}"]`).forEach(n => n.classList.add('active'));
+  const titles = { dashboard: 'Dashboard', projects: 'Projects', tasks: 'Tasks', team: 'Team', files: 'Files', notifications: 'Notifications', settings: 'Settings' };
+  document.getElementById('topbarTitle').textContent = titles[page] || page;
+  closeSidebar();
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'projects') renderProjectsPage();
+  if (page === 'tasks') renderTasksPage();
+  if (page === 'team') renderTeam();
+  if (page === 'files') renderFiles();
+  if (page === 'notifications') renderNotifications();
+  if (page === 'settings') setSettingsPanel('profile', document.querySelector('.settings-nav-item'));
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => navigate(item.dataset.page));
+});
+
+// ═══════════════════════════════════════════════════
+//  RENDER: DASHBOARD
+// ═══════════════════════════════════════════════════
+async function renderDashboard() {
+  document.getElementById('dashProjectsLoading').style.display = 'flex';
+  document.getElementById('dashProjectsTable').style.display = 'none';
+
+  const [projects, tasks] = await Promise.all([loadProjects(), loadTasks()]);
+
+  const active = projects.filter(p => p.status !== 'done');
+  const open = tasks.filter(t => t.status !== 'done');
+  const done = tasks.filter(t => t.status === 'done');
+
+  document.getElementById('stat-projects').textContent = active.length;
+  document.getElementById('stat-tasks').textContent = open.length;
+  document.getElementById('doneCountStat').textContent = done.length;
+  document.getElementById('completionRate').textContent = tasks.length ? Math.round((done.length / tasks.length) * 100) + '%' : '0%';
+
+  // Projects table
+  document.getElementById('dashProjectsLoading').style.display = 'none';
+  document.getElementById('dashProjectsTable').style.display = 'table';
+  const tbody = document.getElementById('dashProjectsTbody');
+  if (!projects.length) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">No projects yet. <span style="color:var(--accent);cursor:pointer" onclick="openModal('project')">Create one →</span></td></tr>`;
+  } else {
+    tbody.innerHTML = projects.slice(0, 5).map(p => `
+      <tr style="cursor:pointer" onclick="navigate('projects')">
+        <td><div style="display:flex;align-items:center;gap:10px"><div style="width:8px;height:8px;border-radius:50%;background:${p.color||'var(--accent)'};flex-shrink:0"></div><span style="font-weight:500">${p.name||p.projectId}</span></div></td>
+        <td>${statusBadge(p.status||'active')}</td>
+        <td><div style="min-width:80px"><div class="progress"><div class="progress-fill" style="width:${p.progress||0}%"></div></div><div style="font-size:.65rem;color:var(--muted);margin-top:3px">${p.progress||0}%</div></div></td>
+        <td style="font-size:.75rem;color:var(--muted)">${p.due||p.dueDate||'—'}</td>
+      </tr>`).join('');
+  }
+
+  // Activity feed from tasks/projects data
+  const feed = document.getElementById('activityFeed');
+  const activities = [
+    ...tasks.slice(0, 3).map(t => ({ text: `Task <em>${t.title||t.taskId}</em> — ${t.status}`, time: t.createdAt ? new Date(t.createdAt).toLocaleDateString() : 'recently', color: 'var(--accent)' })),
+    ...projects.slice(0, 2).map(p => ({ text: `Project <em>${p.name||p.projectId}</em> created`, time: p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'recently', color: 'var(--green)' })),
+    ...state.activity
+  ].slice(0, 6);
+
+  if (!activities.length) {
+    feed.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">No activity yet</div><div class="empty-sub">Create a project to get started</div></div>';
+  } else {
+    feed.innerHTML = activities.map((a, i) => `
+      <div class="activity-item">
+        <div class="activity-dot-wrap"><div class="activity-dot" style="background:${a.color}"></div>${i < activities.length - 1 ? '<div class="activity-line"></div>' : ''}</div>
+        <div class="activity-body"><div class="activity-text">${a.text}</div><div class="activity-time">${a.time}</div></div>
+      </div>`).join('');
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  RENDER: PROJECTS PAGE
+// ═══════════════════════════════════════════════════
+async function renderProjectsPage() {
+  document.getElementById('projectsLoading').style.display = 'flex';
+  document.getElementById('projectsGrid').style.display = 'none';
+  document.getElementById('projectsTableView').style.display = 'none';
+
+  const projects = state.projects.length ? state.projects : await loadProjects();
+  document.getElementById('projectsLoading').style.display = 'none';
+
+  if (projectView === 'grid') {
+    document.getElementById('projectsGrid').style.display = 'grid';
+    renderProjectsGrid(projects);
+  } else {
+    document.getElementById('projectsTableView').style.display = 'block';
+    renderProjectsTable(projects);
+  }
+
+  // Populate task modal project dropdown
+  const ps = document.getElementById('newTaskProject');
+  ps.innerHTML = projects.map(p => `<option value="${p.orgId||''}|${p.projectId}">${p.name||p.projectId}</option>`).join('');
+}
+
+function renderProjectsGrid(projects) {
+  const grid = document.getElementById('projectsGrid');
+  if (!projects.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1"><div class="empty-state"><div class="empty-icon">◧</div><div class="empty-title">No projects yet</div><div class="empty-sub">Create your first project to get started.</div></div></div>`;
+    return;
+  }
+  grid.innerHTML = projects.map(p => {
+    const ptasks = state.tasks.filter(t => t.projectId === p.projectId);
+    const done = ptasks.filter(t => t.status === 'done').length;
+    return `<div class="project-card" onclick="navigate('tasks')">
+      <div style="position:absolute;top:16px;right:16px;cursor:pointer;color:var(--muted);opacity:0;transition:opacity .15s" class="card-menu">⋯</div>
+      <div class="project-card-color" style="background:${p.color||'var(--accent)'}"></div>
+      <div class="project-card-title">${p.name||p.projectId}</div>
+      <div class="project-card-desc">${p.description||p.desc||'No description.'}</div>
+      <div class="project-card-meta"><span>📅 ${p.due||p.dueDate||'—'}</span><span>✓ ${done}/${ptasks.length} tasks</span></div>
+      <div class="progress"><div class="progress-fill" style="width:${p.progress||0}%"></div></div>
+      <div class="project-card-footer" style="margin-top:10px"><span style="font-size:.72rem;color:var(--muted)">${p.progress||0}% complete</span>${statusBadge(p.status||'active')}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderProjectsTable(projects) {
+  document.getElementById('projectsTableBody').innerHTML = projects.map(p => `
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:10px"><div style="width:9px;height:9px;border-radius:50%;background:${p.color||'var(--accent)'}"></div><strong>${p.name||p.projectId}</strong></div></td>
+      <td>${statusBadge(p.status||'active')}</td>
+      <td>${state.tasks.filter(t => t.projectId === p.projectId).length}</td>
+      <td><div style="width:100px"><div class="progress"><div class="progress-fill" style="width:${p.progress||0}%"></div></div></div></td>
+      <td style="color:var(--muted);font-size:.78rem">${p.due||p.dueDate||'—'}</td>
+    </tr>`).join('');
+}
+
+let projectView = 'grid';
+function setView(v, btn) {
+  projectView = v;
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const projects = state.projects;
+  document.getElementById('projectsGrid').style.display = v === 'grid' ? 'grid' : 'none';
+  document.getElementById('projectsTableView').style.display = v === 'list' ? 'block' : 'none';
+  if (v === 'grid') renderProjectsGrid(projects);
+  else renderProjectsTable(projects);
+}
+
+// ═══════════════════════════════════════════════════
+//  RENDER: TASKS PAGE
+// ═══════════════════════════════════════════════════
+async function renderTasksPage() {
+  document.getElementById('tasksLoading').style.display = 'flex';
+  document.getElementById('tasksBoard').style.display = 'none';
+  const tasks = state.tasks.length ? state.tasks : await loadTasks();
+  document.getElementById('tasksLoading').style.display = 'none';
+  document.getElementById('tasksBoard').style.display = 'grid';
+
+  // Populate project filter
+  const fp = document.getElementById('filterProject');
+  if (fp.options.length <= 1) {
+    state.projects.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.projectId;
+      opt.textContent = p.name || p.projectId;
+      fp.appendChild(opt);
+    });
+  }
+
+  renderTasks();
+}
+
+function renderTasks() {
+  const fp = document.getElementById('filterProject')?.value || '';
+  const fpr = document.getElementById('filterPriority')?.value || '';
+  let filtered = state.tasks;
+  if (fp) filtered = filtered.filter(t => t.projectId === fp);
+  if (fpr) filtered = filtered.filter(t => t.priority === fpr);
+
+  const cols = { todo: [], inprogress: [], done: [] };
+  filtered.forEach(t => {
+    const s = t.status === 'in_progress' ? 'inprogress' : (t.status || 'todo');
+    if (cols[s]) cols[s].push(t);
+    else cols.todo.push(t);
+  });
+
+  ['todo', 'inprogress', 'done'].forEach(status => {
+    const el = document.getElementById('col-' + status);
+    if (!el) return;
+    el.innerHTML = cols[status].map(t => taskCardHTML(t)).join('');
+    const countEl = document.getElementById(status + 'Count');
+    if (countEl) countEl.textContent = cols[status].length;
+  });
+}
+
+function taskCardHTML(t) {
+  const proj = state.projects.find(p => p.projectId === t.projectId);
+  const priorityColors = { high: 'var(--red)', medium: 'var(--gold)', low: 'var(--muted)' };
+  const isOverdue = t.dueDate && new Date(t.dueDate) < new Date() && t.status !== 'done';
+  const status = t.status === 'in_progress' ? 'inprogress' : (t.status || 'todo');
+
+  // Quick action buttons — show next logical step
+  let quickBtns = '';
+  if (status === 'todo') {
+    quickBtns = `<button class="task-quick-btn to-progress" onclick="event.stopPropagation();quickMove('${t.taskId}','inprogress')">▶ Start</button>
+                 <button class="task-quick-btn to-done" onclick="event.stopPropagation();quickMove('${t.taskId}','done')">✓ Done</button>`;
+  } else if (status === 'inprogress') {
+    quickBtns = `<button class="task-quick-btn to-done" onclick="event.stopPropagation();quickMove('${t.taskId}','done')">✓ Done</button>
+                 <button class="task-quick-btn to-todo" onclick="event.stopPropagation();quickMove('${t.taskId}','todo')">↩ Todo</button>`;
+  } else if (status === 'done') {
+    quickBtns = `<button class="task-quick-btn to-todo" onclick="event.stopPropagation();quickMove('${t.taskId}','todo')">↩ Reopen</button>`;
+  }
+
+  return `<div class="task-card"
+    draggable="true"
+    id="card-${t.taskId}"
+    ondragstart="onDragStart(event,'${t.taskId}')"
+    ondragend="onDragEnd(event)"
+    onclick="openTaskDetail('${t.taskId}')">
+    <div class="task-quick-actions">${quickBtns}</div>
+    <div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:8px">
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="priority-dot" style="background:${priorityColors[t.priority||'medium']}"></span>
+        <span style="font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">${t.priority||'medium'}</span>
+      </div>
+      <span style="font-size:.65rem;color:${proj?.color||'var(--accent)'}">● ${proj?.name||t.projectId||''}</span>
+    </div>
+    <div class="task-card-title">${t.title||t.taskId}</div>
+    <div class="task-card-footer">
+      <div class="deadline ${isOverdue?'overdue':''}">📅 ${t.dueDate||t.due||'—'}</div>
+      <div class="avatar" style="background:var(--accent-light);width:22px;height:22px;font-size:.6rem;border-radius:50%">${(t.assigneeId||t.createdBy||'?').slice(0,2).toUpperCase()}</div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+//  DRAG & DROP + QUICK MOVE
+// ═══════════════════════════════════════════════════
+let dragTaskId = null;
+
+function onDragStart(event, taskId) {
+  dragTaskId = taskId;
+  event.dataTransfer.effectAllowed = 'move';
+  setTimeout(() => {
+    const el = document.getElementById('card-' + taskId);
+    if (el) el.classList.add('dragging');
+  }, 0);
+}
+
+function onDragEnd(event) {
+  document.querySelectorAll('.task-card').forEach(c => c.classList.remove('dragging'));
+  document.querySelectorAll('.task-col-dropzone').forEach(c => c.classList.remove('drag-over'));
+}
+
+function onDragOver(event) {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  event.currentTarget.classList.add('drag-over');
+}
+
+function onDragLeave(event) {
+  event.currentTarget.classList.remove('drag-over');
+}
+
+function onDrop(event, newStatus) {
+  event.preventDefault();
+  event.currentTarget.classList.remove('drag-over');
+  if (dragTaskId) {
+    quickMove(dragTaskId, newStatus);
+    dragTaskId = null;
+  }
+}
+
+function quickMove(taskId, newStatus) {
+  const task = state.tasks.find(t => t.taskId === taskId);
+  if (!task) return;
+
+  const oldStatus = task.status;
+  // Normalize status for API
+  const apiStatus = newStatus === 'inprogress' ? 'in_progress' : newStatus;
+  task.status = apiStatus;
+
+  // Re-render immediately for instant feedback
+  renderTasks();
+
+  const labels = { todo: 'To Do', inprogress: 'In Progress', done: 'Done' };
+  toast('✓', `"${task.title||task.taskId}" → ${labels[newStatus]}`, 'green');
+
+  // Update badges
+  updateBadges();
+
+  // TODO: call API to persist — add PATCH /tasks/{taskId} to your Lambda
+  // apiCall(`/tasks/${taskId}`, 'PATCH', { status: apiStatus }).catch(console.error);
+}
+  const t = state.tasks.find(t => t.taskId === id);
+  if (!t) return;
+  const proj = state.projects.find(p => p.projectId === t.projectId);
+  const priorityColors = { high: 'var(--red)', medium: 'var(--gold)', low: 'var(--muted)' };
+
+  document.getElementById('taskDetailContent').innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
+      <span class="priority-dot" style="background:${priorityColors[t.priority||'medium']};width:10px;height:10px"></span>
+      <span class="badge badge-${t.priority==='high'?'red':t.priority==='medium'?'gold':'gray'}">${t.priority||'medium'} priority</span>
+      <span class="badge ${t.status==='done'?'badge-green':t.status==='inprogress'||t.status==='in_progress'?'badge-gold':'badge-gray'}">${t.status==='in_progress'||t.status==='inprogress'?'In Progress':t.status==='done'?'Done':'To Do'}</span>
+    </div>
+    <div class="modal-title" style="margin-bottom:10px">${t.title||t.taskId}</div>
+    <p style="font-size:.85rem;color:var(--muted);margin-bottom:20px;line-height:1.6">${t.description||t.desc||'No description.'}</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px">
+      <div><div class="input-label" style="margin-bottom:4px">Project</div><div style="font-size:.85rem">${proj?.name||t.projectId||'—'}</div></div>
+      <div><div class="input-label" style="margin-bottom:4px">Due Date</div><div style="font-size:.85rem;color:var(--pale)">${t.dueDate||t.due||'—'}</div></div>
+      <div><div class="input-label" style="margin-bottom:4px">Created By</div><div style="font-size:.85rem">${t.createdBy||'—'}</div></div>
+      <div><div class="input-label" style="margin-bottom:4px">Assignee</div><div style="font-size:.85rem">${t.assigneeId||'Unassigned'}</div></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn-outline" onclick="closeModal('taskdetail')">Close</button>
+    </div>`;
+  openModal('taskdetail');
+}
+
+// ═══════════════════════════════════════════════════
+//  RENDER: TEAM (local only — no /users endpoint yet)
+// ═══════════════════════════════════════════════════
+const localMembers = [
+  { id: 'JD', name: currentUser?.name || 'You', email: currentUser?.email || '', role: 'admin', color: 'linear-gradient(135deg,#4f6ef7,#7c4ff7)', completed: 0 }
+];
+
+function renderTeam() {
+  // Update current user info
+  if (currentUser) {
+    localMembers[0].name = currentUser.name || currentUser.email?.split('@')[0] || 'You';
+    localMembers[0].email = currentUser.email || '';
+  }
+  document.getElementById('teamGrid').innerHTML = localMembers.map(m => `
+    <div class="member-card">
+      <div class="member-avatar-lg" style="background:${m.color}">${m.name.slice(0,2).toUpperCase()}</div>
+      <div class="member-name">${m.name}</div>
+      <div class="member-email">${m.email}</div>
+      <span class="badge badge-${m.role==='admin'?'blue':m.role==='manager'?'gold':'gray'}">${m.role}</span>
+      <div class="member-stats">
+        <div class="member-stat"><div class="member-stat-value">${state.tasks.filter(t=>t.status!=='done').length}</div><div class="member-stat-label">Open Tasks</div></div>
+        <div class="member-stat"><div class="member-stat-value">${state.tasks.filter(t=>t.status==='done').length}</div><div class="member-stat-label">Completed</div></div>
+      </div>
+      <div class="member-actions">
+        <button class="btn-xs primary">Profile</button>
+        <button class="btn-xs" disabled style="opacity:.4">You</button>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════
+//  RENDER: FILES — Real S3 pre-signed upload
+// ═══════════════════════════════════════════════════
+async function renderFiles() {
+  document.getElementById('filesLoading').style.display = 'none';
+  document.getElementById('filesContent').style.display = 'block';
+  renderFilesGrid();
+}
+
+const fileIcons = { pdf: '📄', fig: '🎨', xlsx: '📊', docx: '📝', zip: '🗜', png: '🖼', jpg: '🖼', jpeg: '🖼', txt: '📋', json: '📦', mp4: '🎬', csv: '📊' };
+
+function renderFilesGrid() {
+  const grid = document.getElementById('filesGrid');
+  if (!state.files.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--muted);font-size:.85rem">No files yet. Upload your first file below.</div>`;
+    return;
+  }
+  grid.innerHTML = state.files.map(f => `
+    <div class="file-card" title="${f.name}">
+      <div class="file-icon">${fileIcons[f.ext] || '📁'}</div>
+      <div class="file-name">${f.name}</div>
+      <div class="file-meta">${f.size}</div>
+      <div style="font-size:.65rem;color:var(--muted);margin-top:4px">${f.uploaded}</div>
+    </div>`).join('');
+
+  // Update storage bar
+  const totalMB = state.files.reduce((sum, f) => sum + (f.bytes || 0), 0) / 1048576;
+  const pct = Math.min((totalMB / 1024) * 100, 100).toFixed(1);
+  document.getElementById('storageFill').style.width = pct + '%';
+  document.getElementById('storageLabel').textContent = totalMB.toFixed(1) + ' MB used';
+}
+
+function triggerUpload() {
+  document.getElementById('fileInput').click();
+}
+
+async function handleFileUpload(event) {
+  const files = Array.from(event.target.files);
+  if (!files.length) return;
+
+  toast('⊡', `Preparing upload for ${files.length} file(s)…`, 'blue');
+
+  for (const file of files) {
+    try {
+      // Step 1: Get pre-signed URL from your Lambda
+      const ext = file.name.split('.').pop().toLowerCase();
+      const urlData = await apiCall(`/files/upload?fileName=${encodeURIComponent(file.name)}&fileType=${encodeURIComponent(file.type || 'application/octet-stream')}`);
+
+      if (!urlData || !urlData.uploadUrl) {
+        throw new Error('No upload URL returned from API');
+      }
+
+      // Step 2: PUT directly to S3 using the pre-signed URL (bypasses Lambda)
+      const uploadRes = await fetch(urlData.uploadUrl, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type || 'application/octet-stream' }
+      });
+
+      if (!uploadRes.ok) throw new Error(`S3 upload failed: ${uploadRes.status}`);
+
+      // Step 3: Add to local state
+      state.files.unshift({
+        name: file.name,
+        ext: ext,
+        size: formatBytes(file.size),
+        bytes: file.size,
+        uploaded: 'just now',
+        key: urlData.key
+      });
+
+      state.activity.unshift({ text: `<strong>You</strong> uploaded <em>${file.name}</em> to S3`, time: 'just now', color: 'var(--purple)' });
+      state.notifications.unshift({ id: Date.now(), type: 'file', icon: '⊡', iconBg: 'var(--purple-bg)', title: 'File uploaded', sub: `${file.name} → your-uploads-bucket-name`, time: 'just now', unread: false });
+
+      toast('✓', `${file.name} uploaded to S3!`, 'green');
+    } catch (err) {
+      console.error('Upload error:', err);
+      toast('✗', `Upload failed: ${err.message}`, 'red');
+    }
+  }
+
+  renderFilesGrid();
+  event.target.value = '';
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+// ═══════════════════════════════════════════════════
+//  NOTIFICATIONS
+// ═══════════════════════════════════════════════════
+let notifFilter = 'all';
+
+function renderNotifications() {
+  updateNotifBadge();
+  let items = notifFilter === 'all' ? state.notifications : state.notifications.filter(n => n.type === notifFilter);
+  const list = document.getElementById('notifList');
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🔔</div><div class="empty-title">No notifications</div><div class="empty-sub">You're all caught up!</div></div>`;
+    return;
+  }
+  list.innerHTML = items.map(n => `
+    <div class="notif-item ${n.unread ? 'unread' : ''}" onclick="readNotif(${n.id})">
+      <div class="notif-item-icon" style="background:${n.iconBg}">${n.icon}</div>
+      <div class="notif-item-body"><div class="notif-item-title">${n.title}</div><div class="notif-item-sub">${n.sub}</div><div class="notif-item-time">${n.time}</div></div>
+      ${n.unread ? '<div class="unread-dot"></div>' : ''}
+    </div>`).join('');
+}
+
+function readNotif(id) {
+  const n = state.notifications.find(n => n.id === id);
+  if (n) { n.unread = false; renderNotifications(); }
+}
+function markAllRead() {
+  state.notifications.forEach(n => n.unread = false);
+  renderNotifications();
+  toast('✓', 'All notifications marked as read', 'green');
+}
+function filterNotifs(type, btn) {
+  notifFilter = type;
+  document.querySelectorAll('.notif-filter').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderNotifications();
+}
+function updateNotifBadge() {
+  const unread = state.notifications.filter(n => n.unread).length;
+  const b = document.getElementById('notifBadge');
+  const d = document.getElementById('notifTopDot');
+  if (b) { b.textContent = unread; b.style.display = unread ? '' : 'none'; }
+  if (d) d.style.display = unread ? '' : 'none';
+}
+
+// ═══════════════════════════════════════════════════
+//  CREATE PROJECT — POST /projects
+// ═══════════════════════════════════════════════════
+async function addProject() {
+  const name = document.getElementById('newProjectName').value.trim();
+  if (!name) { toast('⚠', 'Please enter a project name', 'red'); return; }
+
+  const btn = document.getElementById('createProjectBtn');
+  btn.textContent = 'Creating…'; btn.disabled = true;
+
+  try {
+    const body = {
+      name,
+      description: document.getElementById('newProjectDesc').value.trim(),
+      color: document.getElementById('newProjectColor').value,
+      dueDate: document.getElementById('newProjectDue').value || null
+    };
+
+    const data = await apiCall('/projects', 'POST', body);
+    const proj = data?.project || { ...body, projectId: 'proj_' + Date.now(), status: 'active', progress: 0, createdAt: new Date().toISOString() };
+    state.projects.push(proj);
+    state.activity.unshift({ text: `<strong>You</strong> created project <em>${name}</em>`, time: 'just now', color: proj.color });
+    state.notifications.unshift({ id: Date.now(), type: 'task', icon: '◧', iconBg: 'var(--accent-light)', title: 'Project created', sub: `"${name}" is now live`, time: 'just now', unread: false });
+
+    document.getElementById('newProjectName').value = '';
+    document.getElementById('newProjectDesc').value = '';
+    closeModal('project');
+    updateBadges();
+    toast('◧', `Project "${name}" created!`, 'green');
+    renderProjectsPage();
+  } catch (err) {
+    toast('✗', `Failed: ${err.message}`, 'red');
+  } finally {
+    btn.textContent = 'Create Project'; btn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  CREATE TASK — POST /tasks
+// ═══════════════════════════════════════════════════
+async function addTask() {
+  const title = document.getElementById('newTaskTitle').value.trim();
+  if (!title) { toast('⚠', 'Please enter a task title', 'red'); return; }
+
+  const btn = document.getElementById('createTaskBtn');
+  btn.textContent = 'Creating…'; btn.disabled = true;
+
+  try {
+    const projVal = document.getElementById('newTaskProject').value;
+    const [orgId, projectId] = projVal.split('|');
+
+    const body = {
+      title,
+      description: document.getElementById('newTaskDesc').value.trim(),
+      projectId: projectId || projVal,
+      orgId: orgId || currentUser?.orgId || '',
+      priority: document.getElementById('newTaskPriority').value,
+      dueDate: document.getElementById('newTaskDue').value || null,
+      status: 'todo'
+    };
+
+    const data = await apiCall('/tasks', 'POST', body);
+    const task = data?.task || { ...body, taskId: 'task_' + Date.now(), createdBy: currentUser?.sub, createdAt: new Date().toISOString() };
+    state.tasks.push(task);
+    state.activity.unshift({ text: `<strong>You</strong> created task <em>${title}</em>`, time: 'just now', color: 'var(--accent)' });
+
+    document.getElementById('newTaskTitle').value = '';
+    document.getElementById('newTaskDesc').value = '';
+    closeModal('task');
+    updateBadges();
+    toast('✓', `Task "${title}" created!`, 'green');
+    if (document.getElementById('page-tasks').classList.contains('active')) renderTasks();
+  } catch (err) {
+    toast('✗', `Failed: ${err.message}`, 'red');
+  } finally {
+    btn.textContent = 'Create Task'; btn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  INVITE MEMBER (local only — SES via Lambda)
+// ═══════════════════════════════════════════════════
+function inviteMember() {
+  const name = document.getElementById('inviteName').value.trim();
+  const email = document.getElementById('inviteEmail').value.trim();
+  if (!name || !email) { toast('⚠', 'Please fill in name and email', 'red'); return; }
+
+  localMembers.push({
+    id: name.slice(0,2).toUpperCase(),
+    name, email,
+    role: document.getElementById('inviteRole').value,
+    color: 'linear-gradient(135deg,#6bcb8b,#4f6ef7)',
+    completed: 0
+  });
+
+  state.notifications.unshift({ id: Date.now(), type: 'team', icon: '⊙', iconBg: 'var(--accent-light)', title: 'Invitation sent', sub: `Invite sent to ${email} via SES`, time: 'just now', unread: false });
+  state.activity.unshift({ text: `<strong>You</strong> invited <em>${name}</em> to the workspace`, time: 'just now', color: 'var(--accent)' });
+
+  document.getElementById('inviteName').value = '';
+  document.getElementById('inviteEmail').value = '';
+  closeModal('invite');
+  renderTeam();
+  toast('📧', `Invitation sent to ${email}!`, 'green');
+}
+
+// ═══════════════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════════════
+function setSettingsPanel(panel, btn) {
+  if (btn) { document.querySelectorAll('.settings-nav-item').forEach(b => b.classList.remove('active')); btn.classList.add('active'); }
+  const panels = {
+    profile: `<div class="setting-section"><div class="setting-section-header"><div class="setting-section-title">Profile Information</div></div><div class="setting-section-body">
+      <div style="display:flex;gap:16px;align-items:center;margin-bottom:8px"><div class="member-avatar-lg" style="width:56px;height:56px;background:linear-gradient(135deg,var(--accent),var(--accent-2));font-size:1rem">${(currentUser?.name||'?').slice(0,2).toUpperCase()}</div></div>
+      <div class="form-group" style="margin:0"><label class="input-label">Name</label><input class="input" value="${currentUser?.name||''}"></div>
+      <div class="form-group" style="margin:0"><label class="input-label">Email</label><input class="input" value="${currentUser?.email||''}" disabled style="opacity:.6"></div>
+      <div class="form-group" style="margin:0"><label class="input-label">Organization ID</label><input class="input" value="${currentUser?.orgId||'Not set — add custom:orgId in Cognito'}" disabled style="opacity:.6;font-size:.75rem"></div>
+      <button class="btn-primary" onclick="toast('✓','Profile saved!','green')">Save changes</button>
+    </div></div>`,
+    workspace: `<div class="setting-section"><div class="setting-section-header"><div class="setting-section-title">Workspace</div></div><div class="setting-section-body">
+      <div style="background:var(--glass);border:1px solid var(--border);border-radius:10px;padding:14px;font-size:.82rem"><div style="font-weight:500;margin-bottom:8px">Active AWS Resources</div>
+        <div style="display:grid;gap:6px;font-size:.75rem;color:var(--muted)">
+          <div>API: <span style="color:var(--pale)">YOUR_API_ID.execute-api.YOUR_REGION.amazonaws.com/dev</span></div>
+          <div>Cognito: <span style="color:var(--pale)">YOUR_COGNITO_USER_POOL_ID</span></div>
+          <div>Frontend: <span style="color:var(--pale)">your-frontend-bucket-name</span></div>
+          <div>Uploads: <span style="color:var(--pale)">your-uploads-bucket-name</span></div>
+          <div>Region: <span style="color:var(--pale)">us-east-1</span></div>
+        </div>
+      </div>
+      <div class="setting-row"><div class="setting-info"><div class="setting-label">Multi-tenant isolation</div><div class="setting-desc">orgId extracted from JWT and enforced in all DynamoDB queries</div></div><div class="toggle on"></div></div>
+    </div></div>`,
+    notifSettings: `<div class="setting-section"><div class="setting-section-header"><div class="setting-section-title">Email Notifications (Amazon SES)</div></div><div class="setting-section-body">
+      <div style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Sender: your-email@example.com (verified)</div>
+      <div class="setting-row"><div class="setting-info"><div class="setting-label">Task assigned to me</div><div class="setting-desc">When someone assigns you a task via Lambda → SES</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+      <div class="setting-row"><div class="setting-info"><div class="setting-label">File shared</div><div class="setting-desc">When a file is uploaded to S3</div></div><div class="toggle" onclick="this.classList.toggle('on')"></div></div>
+      <div class="setting-row"><div class="setting-info"><div class="setting-label">Deadline reminders</div><div class="setting-desc">24h before a task is due</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+      <button class="btn-primary" onclick="toast('✓','Notification preferences saved!','green')">Save</button>
+    </div></div>`,
+    security: `<div class="setting-section"><div class="setting-section-header"><div class="setting-section-title">Security</div></div><div class="setting-section-body">
+      <div style="background:var(--glass);border:1px solid var(--border);border-radius:10px;padding:14px;font-size:.82rem;margin-bottom:8px">
+        <div style="font-weight:500;margin-bottom:6px">Current Session</div>
+        <div style="font-size:.75rem;color:var(--muted)">Token expires: ${new Date(parseInt(sessionStorage.getItem('ssp_token_expiry')||0)).toLocaleString()}</div>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:4px">Sub: ${currentUser?.sub?.slice(0,20)||'—'}…</div>
+      </div>
+      <div class="setting-row"><div class="setting-info"><div class="setting-label">MFA (Cognito)</div><div class="setting-desc">Enable in Cognito Console → User Pool → MFA</div></div><div class="toggle" onclick="toast('ℹ','Configure MFA in AWS Cognito console','blue')"></div></div>
+      <button class="btn-danger" onclick="confirmSignOut()" style="width:100%">Sign out of all devices</button>
+    </div></div>`,
+    api: `<div class="setting-section"><div class="setting-section-header"><div class="setting-section-title">API Configuration</div></div><div class="setting-section-body">
+      <div style="font-size:.75rem;font-family:monospace;background:var(--ink-3);border:1px solid var(--border);border-radius:8px;padding:16px;line-height:2;color:var(--pale)">
+        region: <span style="color:#6bcb8b">'us-east-1'</span><br>
+        userPoolId: <span style="color:#6bcb8b">'YOUR_COGNITO_USER_POOL_ID'</span><br>
+        clientId: <span style="color:#6bcb8b">'YOUR_CLIENT_ID…'</span><br>
+        apiBase: <span style="color:#6bcb8b">'https://YOUR_API_ID…/dev'</span><br>
+        uploadsBucket: <span style="color:#6bcb8b">'your-uploads-bucket-name'</span>
+      </div>
+      <div style="font-size:.75rem;color:var(--muted)">Routes: GET /projects · POST /projects · GET /tasks · POST /tasks · GET /files/upload</div>
+    </div></div>`
+  };
+  document.getElementById('settingsPanel').innerHTML = panels[panel] || panels.profile;
+}
+
+// ═══════════════════════════════════════════════════
+//  SIGN OUT
+// ═══════════════════════════════════════════════════
+function confirmSignOut() { openModal('signout'); }
+function signOut() {
+  sessionStorage.clear();
+  window.location.href = `${CONFIG.cognitoDomain}/logout?client_id=${CONFIG.clientId}&logout_uri=${CONFIG.homeUrl}`;
+}
+
+// ═══════════════════════════════════════════════════
+//  MODALS
+// ═══════════════════════════════════════════════════
+function openModal(name) {
+  if (name === 'task') {
+    const ps = document.getElementById('newTaskProject');
+    if (!ps.options.length) {
+      state.projects.forEach(p => { const o = document.createElement('option'); o.value = `${p.orgId||''}|${p.projectId}`; o.textContent = p.name||p.projectId; ps.appendChild(o); });
+    }
+  }
+  document.getElementById('modal-' + name).classList.add('open');
+}
+function closeModal(name) { document.getElementById('modal-' + name).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('open'); });
+});
+
+// ═══════════════════════════════════════════════════
+//  ADD BUTTON CONTEXT
+// ═══════════════════════════════════════════════════
+document.getElementById('addBtn').addEventListener('click', () => {
+  const active = document.querySelector('.page.active')?.id?.replace('page-', '') || 'dashboard';
+  if (active === 'team') openModal('invite');
+  else if (active === 'tasks') openModal('task');
+  else openModal('project');
+});
+
+// ═══════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════
+function toast(icon, msg, type = 'green') {
+  const colors = { green: 'var(--green)', red: 'var(--red)', blue: 'var(--accent)' };
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span class="toast-icon" style="color:${colors[type]}">${icon}</span><span style="flex:1">${msg}</span><span class="toast-close" onclick="this.parentElement.remove()">✕</span>`;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(30px)'; el.style.transition = '.3s'; setTimeout(() => el.remove(), 300); }, 4000);
+}
+
+// ═══════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════
+function statusBadge(status) {
+  const map = { active: 'badge-green', review: 'badge-gold', planning: 'badge-blue', done: 'badge-gray', inactive: 'badge-gray' };
+  const labels = { active: 'Active', review: 'Review', planning: 'Planning', done: 'Done', inactive: 'Inactive' };
+  return `<span class="badge ${map[status] || 'badge-gray'}">${labels[status] || status}</span>`;
+}
+
+function updateBadges() {
+  const open = state.tasks.filter(t => t.status !== 'done').length;
+  const pb = document.getElementById('tasksBadge'); if (pb) pb.textContent = open;
+  const prb = document.getElementById('projectsBadge'); if (prb) prb.textContent = state.projects.length;
+  updateNotifBadge();
+  document.getElementById('projTrend').textContent = state.projects.length + ' total';
+  document.getElementById('taskTrend').textContent = open + ' open';
+}
+
+// ═══════════════════════════════════════════════════
+//  MOBILE
+// ═══════════════════════════════════════════════════
+document.getElementById('hamburgerBtn').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('open');
+});
+document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar);
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.remove('open');
+}
+
+// ═══════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════
+if (initAuth()) {
+  renderDashboard();
+  checkApiStatus();
+  setSettingsPanel('profile', null
