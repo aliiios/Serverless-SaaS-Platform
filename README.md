@@ -424,12 +424,6 @@ All Lambda functions use these environment variables
 | [architecture/diagram.md](architecture/diagram.md) | Architecture diagram + design decisions |
 | [CHANGELOG.md](CHANGELOG.md) | Full build log — every decision and bug |
 
----
-
-## 📄 License
-
-MIT — free to use, modify, and deploy.  
-See [LICENSE](LICENSE) for full terms.
 
 ---
 
