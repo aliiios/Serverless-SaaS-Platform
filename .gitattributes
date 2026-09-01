@@ -1,0 +1,18 @@
+# .gitattributes — force GitHub Linguist to reflect what this repo actually is
+
+# Frontend templates and static assets are not the point of this repo
+*.html      linguist-detectable=false
+*.css       linguist-detectable=false
+services/frontend/public/**  linguist-vendored
+
+# Generated / vendored output must never count
+docs/generated/**   linguist-generated
+**/node_modules/**  linguist-vendored
+**/coverage/**      linguist-generated
+
+# Make the infrastructure code visible — this is the signal recruiters filter on
+*.yaml      linguist-detectable=true
+*.yml       linguist-detectable=true
+*.tf        linguist-detectable=true
+Dockerfile* linguist-detectable=true
+*.sh        linguist-detectable=true
